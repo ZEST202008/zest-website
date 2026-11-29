@@ -325,6 +325,12 @@ node scripts/tenant.mjs add-channel --slug zest --type slack \
   --webhook https://hooks.slack.com/services/xxx --events knowledge_changed
 ```
 
+ただし自社はKVにレコードを持たず環境変数だけで動いているため、上のコマンドを
+打つ前の状態では受け口がどこにも無い。そこで**既定テナントに限り**、旧形式の
+Slack設定（`SLACK_WEBHOOK_URL`）が `knowledge_changed` も受け取るようにしてある。
+導入先の旧設定は巻き込まない。自社のテナントレコードを作って `notifications` を
+設定した時点で、この経路は使われなくなる。
+
 流す出来事は `--events` で指定する（既定は `escalation` のみ）。
 
 ```bash
