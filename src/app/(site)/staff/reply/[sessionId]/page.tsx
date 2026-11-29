@@ -14,6 +14,8 @@ export default function StaffReplyPage() {
   const searchParams = useSearchParams();
   const sessionId = params.sessionId as string;
   const token = searchParams.get('token') ?? '';
+  // どの導入企業のセッションか。Slackの返信リンクに付いてくる
+  const tenant = searchParams.get('tenant') ?? '';
 
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -29,7 +31,8 @@ export default function StaffReplyPage() {
     async function poll() {
       try {
         const res = await fetch(
-          `/api/chat/poll?sessionId=${sessionId}&role=staff&token=${encodeURIComponent(token)}`,
+          `/api/chat/poll?sessionId=${sessionId}&role=staff&token=${encodeURIComponent(token)}` +
+            (tenant ? `&tenant=${encodeURIComponent(tenant)}` : ''),
           { cache: 'no-store' }
         );
         const data = await res.json();
@@ -62,7 +65,7 @@ export default function StaffReplyPage() {
     poll();
     const interval = setInterval(poll, 5000);
     return () => clearInterval(interval);
-  }, [sessionId]);
+  }, [sessionId, token, tenant]);
 
   // 新着時に自動スクロール
   useEffect(() => {
@@ -78,7 +81,12 @@ export default function StaffReplyPage() {
       const res = await fetch('/api/staff/reply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, message: message.trim(), token }),
+        body: JSON.stringify({
+          sessionId,
+          message: message.trim(),
+          token,
+          ...(tenant ? { tenant } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'エラーが発生しました');

@@ -2,12 +2,21 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Message, DEFAULT_CONFIG } from './types';
 import { buildSystemPrompt } from './system-prompt';
 import { TOOLS } from './tools';
-import { sendEscalationToSlack } from '../slack';
+import { notifyEscalation } from '../notify';
+import { buildStaffReplyUrl } from '../tenant/reply-url';
 import { getKnowledge, isKvConfigured } from '../kv';
+import { TenantConfig } from '../tenant/types';
 
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY!,
 });
+
+export interface SendMessageInput {
+  /** どの導入企業のチャットか。プロンプト・通知先・保存先がこれで決まる */
+  tenant: TenantConfig;
+  messages: Message[];
+  sessionId?: string;
+}
 
 /**
  * メッセージを送信してレスポンスを取得する。
@@ -16,20 +25,19 @@ const client = new Anthropic({
  * この関数の中身を Managed Agents の Session API に差し替えるだけでOK。
  * 呼び出し元（route.ts）は変更不要。
  */
-export async function sendMessage(
-  messages: Message[],
-  sessionId?: string
-): Promise<{
+export async function sendMessage(input: SendMessageInput): Promise<{
   reply: string;
   escalated: boolean;
   contactInfo?: { name?: string; email?: string; company?: string };
 }> {
+  const { tenant, messages, sessionId } = input;
+
   // コスト最適化：直近N件のみ保持
   const trimmedMessages = messages.slice(-DEFAULT_CONFIG.maxHistoryLength);
 
-  // KVから最新の知識を取得してシステムプロンプトに注入
-  const knowledge = isKvConfigured() ? await getKnowledge() : null;
-  const systemPrompt = buildSystemPrompt(knowledge);
+  // テナントごとの最新知識を取得してシステムプロンプトに注入
+  const knowledge = isKvConfigured() ? await getKnowledge(tenant.slug) : null;
+  const systemPrompt = buildSystemPrompt({ tenant, knowledge });
 
   const response = await client.messages.create({
     model: DEFAULT_CONFIG.model,
@@ -53,7 +61,14 @@ export async function sendMessage(
         email?: string;
         company?: string;
       };
-      await sendEscalationToSlack(trimmedMessages, input.reason, sessionId);
+      // 設定された通知先（Slack / Teams / メール / Webhook）へまとめて送る
+      await notifyEscalation({
+        tenant,
+        reason: input.reason,
+        messages: trimmedMessages,
+        sessionId,
+        replyUrl: sessionId ? buildStaffReplyUrl(tenant, sessionId) : null,
+      });
 
       const contactInfo = {
         ...(input.name ? { name: input.name } : {}),

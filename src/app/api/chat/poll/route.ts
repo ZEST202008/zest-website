@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/kv';
-
-const STAFF_REPLY_TOKEN = process.env.STAFF_REPLY_TOKEN;
+import { resolveTenant } from '@/lib/tenant/resolve';
+import { authorizeStaff } from '@/lib/tenant/staff-auth';
 
 /**
- * GET /api/chat/poll?sessionId=xxx&since=ISO_DATE
+ * GET /api/chat/poll?sessionId=xxx&tenant=yyy&since=ISO_DATE
  *
  * 訪問者側: staffMessages（スタッフからの返信）を取得
- * スタッフ側: ?role=staff&token=STAFF_REPLY_TOKEN で staffMessages + visitorMessages（双方向会話）を取得
+ * スタッフ側: ?role=staff&token=<署名トークン> で staffMessages + visitorMessages を取得
+ *
+ * 署名トークンはセッション単位なので、他のセッションの会話は取得できない。
  */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -20,14 +22,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'sessionId is required' }, { status: 400 });
   }
 
-  // スタッフ用ポーリングには STAFF_REPLY_TOKEN による認証が必要
+  // スタッフ用ポーリングは署名トークンの検証が必要
+  let tenantSlug: string;
   if (role === 'staff') {
-    if (!STAFF_REPLY_TOKEN || token !== STAFF_REPLY_TOKEN) {
+    const auth = await authorizeStaff(req, sessionId, token);
+    if (!auth.ok || !auth.tenant) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    tenantSlug = auth.tenant.slug;
+  } else {
+    const tenant = await resolveTenant(req);
+    if (!tenant) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+    tenantSlug = tenant.slug;
   }
 
-  const session = await getSession(sessionId);
+  const session = await getSession(tenantSlug, sessionId);
   if (!session) {
     return NextResponse.json({ messages: [], visitorMessages: [] });
   }

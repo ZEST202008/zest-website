@@ -12,6 +12,52 @@ interface Message {
   content: string;
 }
 
+/**
+ * ウィジェットの見た目・接続先はすべて props で渡す。
+ *
+ * 画像（avatarUrl）だけは既定値を持たせていない。既定でZESTのキャラクターが
+ * 出てしまうと、画像を設定していない導入企業のサイトに他社のイラストが
+ * 表示されてしまうため。自社サイトは (site)/layout.tsx で明示的に渡している。
+ */
+export interface ChatWidgetProps {
+  /** 導入企業の識別子。APIへ渡してプロンプト・通知先・保存先を切り替える */
+  tenant?: string;
+  /** ヘッダーの表示名 */
+  displayName?: string;
+  /** 最初に表示する挨拶 */
+  greeting?: string;
+  /** ボタン・送信者バブルの色 */
+  accentColor?: string;
+  /** ヘッダーの背景色 */
+  headerColor?: string;
+  /** アバター画像のURL */
+  avatarUrl?: string;
+  /** 吹き出しの1行目 */
+  bubbleTitle?: string;
+  /** 吹き出しの2行目 */
+  bubbleSubtitle?: string;
+  /**
+   * 閉じているときの見た目。
+   * 'character' = キャラクター画像（自社サイトの既定）
+   * 'button'    = アクセントカラーの丸ボタン（画像を用意しない導入企業向け）
+   */
+  launcherStyle?: 'character' | 'button';
+  /** 埋め込み（iframe）で動かす場合 true。開閉を親ページへ通知する */
+  embedded?: boolean;
+}
+
+const DEFAULTS = {
+  tenant: process.env.NEXT_PUBLIC_DEFAULT_TENANT ?? 'zest',
+  displayName: 'ZEST AIアシスタント',
+  greeting:
+    'こんにちは！株式会社ZESTのAIアシスタントです。サービスや料金、導入事例など、お気軽にご質問ください。',
+  accentColor: '#e04102',
+  headerColor: '#1a2744',
+  bubbleTitle: 'お気軽にお問い合わせください',
+  bubbleSubtitle: 'AIが24時間対応します',
+  launcherStyle: 'character' as const,
+};
+
 // ────────────────────────────────────────────────────────────────
 // Icons
 // ────────────────────────────────────────────────────────────────
@@ -24,6 +70,14 @@ function IconClose({ size = 18 }: { size?: number }) {
   );
 }
 
+function IconChat({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+  );
+}
+
 function IconSend() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -32,14 +86,6 @@ function IconSend() {
     </svg>
   );
 }
-
-// ────────────────────────────────────────────────────────────────
-// Initial greeting
-// ────────────────────────────────────────────────────────────────
-const INITIAL_MESSAGE: Message = {
-  role: 'assistant',
-  content: 'こんにちは！株式会社ZESTのAIアシスタントです。サービスや料金、導入事例など、お気軽にご質問ください。',
-};
 
 // ────────────────────────────────────────────────────────────────
 // Session ID
@@ -58,8 +104,15 @@ function getSessionIdFromUrl(): string | null {
 // ────────────────────────────────────────────────────────────────
 // 会話履歴のローカル保存（ブラウザを閉じて再訪問しても続きから話せるように）
 // ────────────────────────────────────────────────────────────────
-const STORAGE_KEY = 'zest-chat-history';
 const STORAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // KVのセッションTTL（7日）に合わせる
+
+/**
+ * 会話履歴の保存キー。テナントごとに分ける。
+ * 自社だけは従来の 'zest-chat-history' を使い続ける（既存訪問者の履歴を失わないため）。
+ */
+function storageKeyFor(tenant: string): string {
+  return tenant === 'zest' ? 'zest-chat-history' : `chat-history:${tenant}`;
+}
 
 interface StoredSession {
   sessionId: string;
@@ -67,10 +120,10 @@ interface StoredSession {
   updatedAt: number;
 }
 
-function loadStoredSession(): StoredSession | null {
+function loadStoredSession(storageKey: string): StoredSession | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredSession;
     if (!parsed?.sessionId || !Array.isArray(parsed.messages) || parsed.messages.length === 0) return null;
@@ -86,7 +139,27 @@ function loadStoredSession(): StoredSession | null {
 // background-image で顔エリアにズームイン表示
 // backgroundSize で倍率、backgroundPosition で位置を調整
 // ────────────────────────────────────────────────────────────────
-function AssistantAvatarSmall() {
+function AssistantAvatarSmall({
+  avatarUrl,
+  accentColor,
+}: {
+  avatarUrl?: string;
+  accentColor: string;
+}) {
+  // 画像が未設定の導入企業では、キャラクターの代わりにアクセントカラーの丸を出す
+  if (!avatarUrl) {
+    return (
+      <div
+        className="flex-shrink-0 flex items-center justify-center text-white"
+        style={{ width: 32, height: 32, borderRadius: '50%', backgroundColor: accentColor }}
+        role="img"
+        aria-label="アシスタント"
+      >
+        <IconChat size={16} />
+      </div>
+    );
+  }
+
   return (
     <div
       className="flex-shrink-0"
@@ -95,7 +168,7 @@ function AssistantAvatarSmall() {
         height: 32,
         borderRadius: '50%',
         backgroundColor: '#f8f4f0',
-        backgroundImage: 'url(/chat-assistant.png)',
+        backgroundImage: `url(${avatarUrl})`,
         backgroundSize: '280%',        // 拡大率：大きいほど顔にズームイン
         backgroundPosition: '50% 20%', // 横:中央 縦:上から25%（顔の位置に合わせて調整）
         backgroundRepeat: 'no-repeat',
@@ -107,10 +180,54 @@ function AssistantAvatarSmall() {
   );
 }
 
+/**
+ * ヘッダー・ランチャー用の画像。
+ * このアプリ内のパス（/ 始まり）は next/image で最適化し、
+ * 外部URL（導入企業のCDN等）は通常の img で出す。
+ * 外部ドメインを next/image に通すには設定の許可リストが要るため。
+ */
+function AvatarImage({
+  src,
+  size,
+  className,
+  priority,
+}: {
+  src: string;
+  size: number;
+  className?: string;
+  priority?: boolean;
+}) {
+  const isLocal = src.startsWith('/');
+  if (!isLocal) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt="アシスタント" width={size} height={size} className={className} />;
+  }
+  return (
+    <Image
+      src={src}
+      alt="アシスタント"
+      width={size}
+      height={size}
+      {...(priority ? { priority: true } : {})}
+      className={className}
+    />
+  );
+}
+
 // ────────────────────────────────────────────────────────────────
 // Message bubble
 // ────────────────────────────────────────────────────────────────
-function MessageBubble({ message }: { message: Message }) {
+function MessageBubble({
+  message,
+  accentColor,
+  headerColor,
+  avatarUrl,
+}: {
+  message: Message;
+  accentColor: string;
+  headerColor: string;
+  avatarUrl?: string;
+}) {
   const isUser = message.role === 'user';
   const isStaff = message.role === 'staff';
 
@@ -119,7 +236,7 @@ function MessageBubble({ message }: { message: Message }) {
       <div className="flex flex-row-reverse gap-2">
         <div
           className="max-w-[80%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-7 text-white whitespace-pre-wrap break-words"
-          style={{ backgroundColor: '#e04102' }}
+          style={{ backgroundColor: accentColor }}
         >
           {message.content}
         </div>
@@ -129,14 +246,14 @@ function MessageBubble({ message }: { message: Message }) {
 
   return (
     <div className="flex flex-row gap-2 items-end">
-      <AssistantAvatarSmall />
+      <AssistantAvatarSmall avatarUrl={avatarUrl} accentColor={accentColor} />
       <div
         className={`max-w-[80%] rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-7 whitespace-pre-wrap break-words ${
           isStaff ? 'text-white' : 'bg-slate-100 text-slate-800'
         }`}
-        style={isStaff ? { backgroundColor: '#1a2744' } : {}}
+        style={isStaff ? { backgroundColor: headerColor } : {}}
       >
-        {isStaff && <p className="text-xs font-bold mb-1" style={{ color: '#e04102' }}>担当者</p>}
+        {isStaff && <p className="text-xs font-bold mb-1" style={{ color: accentColor }}>担当者</p>}
         {message.content}
       </div>
     </div>
@@ -146,10 +263,10 @@ function MessageBubble({ message }: { message: Message }) {
 // ────────────────────────────────────────────────────────────────
 // Typing indicator
 // ────────────────────────────────────────────────────────────────
-function TypingIndicator() {
+function TypingIndicator({ avatarUrl, accentColor }: { avatarUrl?: string; accentColor: string }) {
   return (
     <div className="flex flex-row gap-2 items-end">
-      <AssistantAvatarSmall />
+      <AssistantAvatarSmall avatarUrl={avatarUrl} accentColor={accentColor} />
       <div className="bg-slate-100 rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1 items-center">
         {[0, 1, 2].map((i) => (
           <span
@@ -166,11 +283,28 @@ function TypingIndicator() {
 // ────────────────────────────────────────────────────────────────
 // Main Widget
 // ────────────────────────────────────────────────────────────────
-export default function ChatWidget() {
+export default function ChatWidget(props: ChatWidgetProps = {}) {
+  const tenant = props.tenant ?? DEFAULTS.tenant;
+  const displayName = props.displayName ?? DEFAULTS.displayName;
+  const accentColor = props.accentColor ?? DEFAULTS.accentColor;
+  const headerColor = props.headerColor ?? DEFAULTS.headerColor;
+  // 画像は明示的に渡されたときだけ使う。渡されない埋め込みでは
+  // ZESTのキャラクターが出ないよう、画像なしの表示に倒す。
+  const avatarUrl = props.avatarUrl;
+  const launcherStyle = props.launcherStyle ?? DEFAULTS.launcherStyle;
+  const bubbleTitle = props.bubbleTitle ?? DEFAULTS.bubbleTitle;
+  const bubbleSubtitle = props.bubbleSubtitle ?? DEFAULTS.bubbleSubtitle;
+  const embedded = props.embedded ?? false;
+  const storageKey = storageKeyFor(tenant);
+  const initialMessage: Message = {
+    role: 'assistant',
+    content: props.greeting ?? DEFAULTS.greeting,
+  };
+
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => {
-    if (getSessionIdFromUrl()) return [INITIAL_MESSAGE]; // メールリンク復帰時は下のuseEffectで復元
-    return loadStoredSession()?.messages ?? [INITIAL_MESSAGE];
+    if (getSessionIdFromUrl()) return [initialMessage]; // メールリンク復帰時は下のuseEffectで復元
+    return loadStoredSession(storageKey)?.messages ?? [initialMessage];
   });
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -180,7 +314,9 @@ export default function ChatWidget() {
   const hasTrackedLead = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [showBubble, setShowBubble] = useState(false);
-  const [sessionId] = useState(() => getSessionIdFromUrl() ?? loadStoredSession()?.sessionId ?? generateSessionId());
+  const [sessionId] = useState(
+    () => getSessionIdFromUrl() ?? loadStoredSession(storageKey)?.sessionId ?? generateSessionId()
+  );
   const [isRestoredSession] = useState(() => !!getSessionIdFromUrl());
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -195,7 +331,10 @@ export default function ChatWidget() {
 
     async function restoreSession() {
       try {
-        const res = await fetch(`/api/chat/poll?sessionId=${sessionId}`, { cache: 'no-store' });
+        const res = await fetch(
+          `/api/chat/poll?sessionId=${sessionId}&tenant=${encodeURIComponent(tenant)}`,
+          { cache: 'no-store' }
+        );
         const data = await res.json();
 
         if (data.escalated) {
@@ -225,7 +364,7 @@ export default function ChatWidget() {
     }
 
     restoreSession();
-  }, [isRestoredSession, sessionId]);
+  }, [isRestoredSession, sessionId, tenant]);
 
   // 吹き出しを3秒後に表示、12秒後に自動非表示
   useEffect(() => {
@@ -245,13 +384,13 @@ export default function ChatWidget() {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(
-        STORAGE_KEY,
+        storageKey,
         JSON.stringify({ sessionId, messages, updatedAt: Date.now() })
       );
     } catch {
       // プライベートブラウズ等でlocalStorageが使えない場合は無視
     }
-  }, [sessionId, messages]);
+  }, [sessionId, messages, storageKey]);
 
   useEffect(() => {
     if (open) {
@@ -260,6 +399,17 @@ export default function ChatWidget() {
     }
   }, [open]);
 
+  // 埋め込み（iframe）のとき、親ページに状態を伝えて枠をリサイズさせる。
+  // iframeは四角い領域なので、閉じているときは小さくしないと
+  // 導入企業のページのクリックを透明な部分で奪ってしまう。
+  useEffect(() => {
+    if (!embedded || typeof window === 'undefined' || window.parent === window) return;
+    window.parent.postMessage(
+      { source: 'zest-chat', type: 'state', open, bubble: showBubble },
+      '*'
+    );
+  }, [embedded, open, showBubble]);
+
   // エスカレーション後: スタッフ返信ポーリング（5秒ごと）
   // lastStaffAtRef を使うことで stale closure を回避し、無限ループを防止
   useEffect(() => {
@@ -267,7 +417,9 @@ export default function ChatWidget() {
 
     async function poll() {
       const since = lastStaffAtRef.current;
-      const url = `/api/chat/poll?sessionId=${sessionId}${since ? `&since=${encodeURIComponent(since)}` : ''}`;
+      const url = `/api/chat/poll?sessionId=${sessionId}&tenant=${encodeURIComponent(tenant)}${
+        since ? `&since=${encodeURIComponent(since)}` : ''
+      }`;
       try {
         const res = await fetch(url, { cache: 'no-store' });
         const data = await res.json();
@@ -286,7 +438,7 @@ export default function ChatWidget() {
     poll();
     pollRef.current = setInterval(poll, 5000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [escalated, sessionId]);
+  }, [escalated, sessionId, tenant]);
 
   /** ランチャーからチャットを開く（GA4: chat_open） */
   const openChat = useCallback(() => {
@@ -317,7 +469,7 @@ export default function ChatWidget() {
         await fetch('/api/chat/visitor-reply', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, message: text }),
+          body: JSON.stringify({ sessionId, message: text, tenant }),
         });
       } catch {
         // ネットワークエラーは無視（メッセージは画面には表示済み）
@@ -336,7 +488,7 @@ export default function ChatWidget() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: apiMessages, sessionId }),
+        body: JSON.stringify({ messages: apiMessages, sessionId, tenant }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'エラーが発生しました。');
@@ -354,7 +506,7 @@ export default function ChatWidget() {
     } finally {
       setLoading(false);
     }
-  }, [input, loading, escalated, messages, sessionId]);
+  }, [input, loading, escalated, messages, sessionId, tenant]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter単体は改行（デフォルト動作のまま）。送信は Cmd/Ctrl+Enter のみ。
@@ -403,18 +555,21 @@ export default function ChatWidget() {
           style={{ bottom: '20px', right: '20px', height: '520px' }}
         >
           {/* Header */}
-          <div className="flex items-center gap-3 px-4 py-3 text-white flex-shrink-0" style={{ backgroundColor: '#1a2744' }}>
-            <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 bg-slate-100">
-              <Image
-                src="/chat-assistant.png"
-                alt="アシスタント"
-                width={36}
-                height={36}
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
+          <div className="flex items-center gap-3 px-4 py-3 text-white flex-shrink-0" style={{ backgroundColor: headerColor }}>
+            {avatarUrl ? (
+              <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 bg-slate-100">
+                <AvatarImage src={avatarUrl} size={36} className="w-full h-full object-cover object-top" />
+              </div>
+            ) : (
+              <div
+                className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white"
+                style={{ backgroundColor: accentColor }}
+              >
+                <IconChat size={18} />
+              </div>
+            )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold leading-tight">ZEST AIアシスタント</p>
+              <p className="text-sm font-bold leading-tight">{displayName}</p>
               <p className="text-xs leading-tight" style={{ color: '#F4A8A0' }}>
                 {escalated ? '担当者に引き継ぎ中...' : 'オンライン'}
               </p>
@@ -426,8 +581,16 @@ export default function ChatWidget() {
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
-            {messages.map((msg, i) => <MessageBubble key={i} message={msg} />)}
-            {loading && <TypingIndicator />}
+            {messages.map((msg, i) => (
+              <MessageBubble
+                key={i}
+                message={msg}
+                accentColor={accentColor}
+                headerColor={headerColor}
+                avatarUrl={avatarUrl}
+              />
+            ))}
+            {loading && <TypingIndicator avatarUrl={avatarUrl} accentColor={accentColor} />}
             {error && <p className="text-xs text-red-500 text-center px-2">{error}</p>}
             {escalated && (
               <p className="text-xs text-slate-500 text-center bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
@@ -450,14 +613,14 @@ export default function ChatWidget() {
                 rows={1}
                 className="flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none disabled:bg-slate-50 disabled:text-slate-400 placeholder:text-slate-400 transition-colors"
                 style={{ minHeight: '40px', maxHeight: '120px' }}
-                onFocus={(e) => (e.target.style.borderColor = '#e04102')}
+                onFocus={(e) => (e.target.style.borderColor = accentColor)}
                 onBlur={(e) => (e.target.style.borderColor = '')}
               />
               <button
                 onClick={sendMessage}
                 disabled={!input.trim() || loading}
                 className="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-white transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 active:scale-95"
-                style={{ backgroundColor: '#e04102' }}
+                style={{ backgroundColor: accentColor }}
                 aria-label="送信"
               >
                 <IconSend />
@@ -480,10 +643,12 @@ export default function ChatWidget() {
           {/* 吹き出し */}
           {showBubble && (
             <div
-              className="chat-bubble-enter relative mb-16 mr-3 bg-white rounded-2xl shadow-lg border border-slate-200 px-4 py-3 whitespace-nowrap"
+              className={`chat-bubble-enter relative mr-3 bg-white rounded-2xl shadow-lg border border-slate-200 px-4 py-3 whitespace-nowrap ${
+                launcherStyle === 'character' && avatarUrl ? 'mb-16' : 'mb-7'
+              }`}
             >
-              <p className="text-sm font-semibold text-slate-700">お気軽にお問い合わせください</p>
-              <p className="text-xs text-slate-400 mt-0.5">AIが24時間対応します</p>
+              <p className="text-sm font-semibold text-slate-700">{bubbleTitle}</p>
+              <p className="text-xs text-slate-400 mt-0.5">{bubbleSubtitle}</p>
               {/* 三角（右向き） */}
               <span
                 className="absolute top-1/2 -translate-y-1/2"
@@ -515,21 +680,30 @@ export default function ChatWidget() {
             </div>
           )}
 
-          {/* キャラクター画像ボタン */}
-          <button
-            onClick={openChat}
-            className="flex-shrink-0 transition-transform duration-200 hover:scale-105 active:scale-95 focus:outline-none"
-            aria-label="チャットで問い合わせ"
-          >
-            <Image
-              src="/chat-assistant.png"
-              alt="AIアシスタント"
-              width={150}
-              height={150}
-              priority
-              className="w-[110px] h-[110px] md:w-[150px] md:h-[150px]"
-            />
-          </button>
+          {/* ランチャー：画像があればその絵、無ければアクセントカラーの丸ボタン */}
+          {launcherStyle === 'character' && avatarUrl ? (
+            <button
+              onClick={openChat}
+              className="flex-shrink-0 transition-transform duration-200 hover:scale-105 active:scale-95 focus:outline-none"
+              aria-label="チャットで問い合わせ"
+            >
+              <AvatarImage
+                src={avatarUrl}
+                size={150}
+                priority
+                className="w-[110px] h-[110px] md:w-[150px] md:h-[150px]"
+              />
+            </button>
+          ) : (
+            <button
+              onClick={openChat}
+              className="flex-shrink-0 mb-5 w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg transition-transform duration-200 hover:scale-105 active:scale-95 focus:outline-none"
+              style={{ backgroundColor: accentColor }}
+              aria-label="チャットで問い合わせ"
+            >
+              <IconChat />
+            </button>
+          )}
         </div>
       )}
 
@@ -538,7 +712,7 @@ export default function ChatWidget() {
         <button
           onClick={() => setOpen(false)}
           className="fixed z-50 w-10 h-10 rounded-full flex items-center justify-center text-white shadow-lg transition-all hover:opacity-90 active:scale-95"
-          style={{ bottom: '548px', right: '20px', backgroundColor: '#e04102' }}
+          style={{ bottom: '548px', right: '20px', backgroundColor: accentColor }}
           aria-label="チャットを閉じる"
         >
           <IconClose size={16} />

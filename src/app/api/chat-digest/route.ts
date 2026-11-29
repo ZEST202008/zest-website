@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDailySessionIds, getSession, getJstDateKey, isKvConfigured, ChatSession } from '@/lib/kv';
-import { sendDailyDigestToSlack } from '@/lib/slack';
+import { notifyDigest } from '@/lib/notify';
+import { listTenantSlugs, getTenant } from '@/lib/tenant/store';
 
 /**
  * 前日分の全チャットログをまとめてSlackのログ専用チャンネルへ投稿する。
  *
- * Vercel Cronから1日1回（07:00 JST）呼び出される。
- * エスカレーション通知（即時・別チャンネル）とは独立して動作する。
+ * Vercel Cronから1日1回（07:00 JST）呼び出され、登録済みの全テナントを処理する。
+ * 投稿先はテナントごとのWebhook。1社の失敗で他社が止まらないようにしている。
  *
  * 認証: Authorization: Bearer CRON_SECRET
+ * 任意: ?tenant=slug で1社だけ、?date=YYYY-MM-DD で日付指定（手動実行用）
  */
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -25,28 +27,48 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'KV is not configured' }, { status: 500 });
   }
 
-  try {
-    // 実行時刻(07:00 JST)から見て「前日」のJST日付をダイジェスト対象にする
-    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const dateKey = getJstDateKey(yesterday);
+  const { searchParams } = new URL(req.url);
+  const only = searchParams.get('tenant');
+  // 実行時刻(07:00 JST)から見て「前日」のJST日付をダイジェスト対象にする
+  const dateKey =
+    searchParams.get('date') ?? getJstDateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
 
-    const sessionIds = await getDailySessionIds(dateKey);
-    if (sessionIds.length === 0) {
-      return NextResponse.json({ sent: false, reason: 'No sessions for the day', dateKey });
+  const slugs = only ? [only] : await listTenantSlugs();
+  const results: { tenant: string; sent: boolean; sessionCount: number; reason?: string }[] = [];
+
+  for (const slug of slugs) {
+    try {
+      const tenant = await getTenant(slug);
+      if (!tenant) {
+        results.push({ tenant: slug, sent: false, sessionCount: 0, reason: 'Tenant not found' });
+        continue;
+      }
+
+      const sessionIds = await getDailySessionIds(slug, dateKey);
+      if (sessionIds.length === 0) {
+        results.push({ tenant: slug, sent: false, sessionCount: 0, reason: 'No sessions' });
+        continue;
+      }
+
+      const sessions = (
+        await Promise.all(sessionIds.map((id) => getSession(slug, id)))
+      ).filter((s): s is ChatSession => s !== null);
+
+      // 会話開始時刻順に並べる
+      sessions.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+      const delivered = await notifyDigest({ tenant, dateKey, sessions });
+      results.push({
+        tenant: slug,
+        sent: delivered.some((d) => d.ok),
+        sessionCount: sessions.length,
+        ...(delivered.length === 0 ? { reason: 'No digest target configured' } : {}),
+      });
+    } catch (err) {
+      console.error(`[chat-digest] ${slug} failed:`, err);
+      results.push({ tenant: slug, sent: false, sessionCount: 0, reason: 'Digest failed' });
     }
-
-    const sessions = (
-      await Promise.all(sessionIds.map((id) => getSession(id)))
-    ).filter((s): s is ChatSession => s !== null);
-
-    // 会話開始時刻順に並べる
-    sessions.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-
-    await sendDailyDigestToSlack(dateKey, sessions);
-
-    return NextResponse.json({ sent: true, dateKey, sessionCount: sessions.length });
-  } catch (err) {
-    console.error('chat-digest error:', err);
-    return NextResponse.json({ error: 'Digest failed' }, { status: 500 });
   }
+
+  return NextResponse.json({ dateKey, results });
 }

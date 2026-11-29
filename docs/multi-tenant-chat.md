@@ -1,0 +1,221 @@
+# AIチャットアシスタントのマルチテナント化
+
+導入企業が増えても、コードの変更とデプロイをしないで提供できるようにするための仕組み。
+1社増やす作業は「テナントを1件作る → 会社情報を入れる → 1行のタグを渡す」の3つだけ。
+
+---
+
+## 1社増やす手順
+
+```bash
+# 1) テナントを作る（返信リンクの署名鍵は自動生成される）
+node scripts/tenant.mjs create \
+  --slug acme \
+  --company "株式会社ACME" \
+  --display "ACMEサポート" \
+  --origin https://www.acme.co.jp \
+  --color "#0055aa" \
+  --header-color "#102a43" \
+  --support-email "info@acme.co.jp"
+
+# 2) 会社・サービス情報を入れる（これがAIの答えの元になる）
+node scripts/tenant.mjs set-profile --slug acme --file ./acme-profile.md
+
+# 3) 通知先を決める（Slack / Teams / メール / Webhook から必要なだけ）
+node scripts/tenant.mjs add-channel --slug acme --type teams \
+  --webhook "https://prod-00.japaneast.logic.azure.com/..." --label "営業チーム"
+
+# 4) 設定の確認（足りない項目が表示される）
+node scripts/tenant.mjs show --slug acme
+```
+
+最後に出る1行を導入企業のサイトの `</body>` 直前に貼ってもらう。
+
+```html
+<script src="https://www.zest2020.com/embed/acme/widget.js" async></script>
+```
+
+サイトがNext.jsである必要はない。iframeで読み込むので、先方のCSSやJSとぶつからない。
+
+その他のコマンド:
+
+| コマンド | 用途 |
+|---|---|
+| `list` | 全テナントの一覧（未設定項目の件数つき） |
+| `show --slug x` | 1社の設定と埋め込みタグを表示 |
+| `set --slug x --color ...` | 設定の変更（色・アイコン・吹き出し文言など） |
+| `channels --slug x` | 通知先の一覧 |
+| `add-channel` / `remove-channel` | 通知先の追加・削除 |
+| `disable --slug x` / `enable --slug x` | 停止・再開（解約時は disable） |
+
+---
+
+## 見た目をクライアントごとに変える
+
+| 項目 | 指定 | 未設定のとき |
+|---|---|---|
+| アクセントカラー | `--color "#0055aa"` | ZESTのオレンジ |
+| ヘッダー背景色 | `--header-color "#102a43"` | 既定の紺 |
+| アイコン画像 | `--avatar <URL またはパス>` | **アクセントカラーの丸ボタン**（キャラクターは出ない） |
+| 吹き出しの文言 | `--bubble-title` / `--bubble-subtitle` | 既定の文言 |
+| 表示名・挨拶 | `--display` / `--greeting` | 会社名から自動生成 |
+
+アイコンを設定しない導入企業には、キャラクターではなくアクセントカラーの丸ボタンが出る。
+**ZESTのイラストが他社のサイトに出ることはない**（自社サイトだけが
+`(site)/layout.tsx` で明示的に `avatarUrl` を渡している）。
+
+画像の置き場は `public/tenants/README.md` を参照。
+
+---
+
+## 保存されているもの
+
+テナント設定はKV（Upstash Redis）の `tenant:{slug}` に入る。一覧は `tenants`（Set）。
+
+| 項目 | 役割 |
+|---|---|
+| `profile` | 会社・サービス情報。**これが未設定だとAIは何も答えられない** |
+| `persona` / `scopeNote` / `escalationPolicy` | 口調・対応範囲・引き継ぎ条件の上書き（任意） |
+| `notifications` | 通知先の配列（Slack / Teams / メール / Webhook） |
+| `brandColor` / `headerColor` / `avatarUrl` / `bubbleTitle` / `bubbleSubtitle` | 見た目 |
+| `allowedOrigins` | 埋め込みを許可するサイト |
+| `replySecret` | 担当者返信リンクの署名鍵。**テナントごとに別の値**（自動生成） |
+| `notionBlogDbId` | 知識を自動同期する場合のNotion DB（任意） |
+
+会話などのデータは全部テナント名前空間に入る。
+
+```
+t:{slug}:session:{sessionId}    会話1本（TTL 7日）
+t:{slug}:knowledge              自動同期した知識
+t:{slug}:chatlog:{YYYY-MM-DD}   その日のセッションID一覧（TTL 2日）
+t:{slug}:rl:chat:{ip}           レート制限のカウンタ
+```
+
+---
+
+## 通知先（Slack以外にも出せる）
+
+「どの出来事を、どのツールへ送るか」をテナント設定の配列で持つ。
+送信側は `src/lib/notify/` にまとまっていて、呼び出し側（チャットAPI・日次バッチ）は
+チャンネルの種類を知らない。**新しいツールを足すときは変換を1つ書くだけ**で、
+呼び出し側もテナント設定の形も変えなくてよい。
+
+| 種類 | 追加のしかた | 備考 |
+|---|---|---|
+| Slack | `--type slack --webhook <URL> [--group-id S123]` | Incoming Webhook |
+| Teams | `--type teams --webhook <URL> [--format adaptive\|messagecard]` | 既定は `adaptive`（Power Automateのワークフロー用）。旧来のOffice 365コネクタは `messagecard` |
+| メール | `--type email --to "a@x.co.jp,b@x.co.jp"` | Resendで送信。宛先ごとに個別送信（他の担当者のアドレスが見えないように） |
+| 任意のWebhook | `--type webhook --url <URL> [--secret <鍵>]` | kintone・HubSpot・社内システム等。鍵を設定すると `X-Zest-Signature`（HMAC-SHA256）が付く |
+
+流す出来事は `--events` で指定する（既定は `escalation` のみ）。
+
+```bash
+# 引き継ぎはTeamsへ、日次ログはメールへ
+node scripts/tenant.mjs add-channel --slug acme --type teams --webhook "https://..."
+node scripts/tenant.mjs add-channel --slug acme --type email --to "sales@acme.co.jp" --events digest
+```
+
+| 出来事 | 内容 |
+|---|---|
+| `escalation` | 担当者への引き継ぎ（即時） |
+| `digest` | 前日分の会話ログ（1日1回） |
+
+1つのチャンネルが失敗しても他には送る。通知の失敗で会話そのものを止めないため、
+送信結果は例外ではなく配列で返している（`notifyEscalation` の戻り値）。
+
+**旧形式との互換**：`notifications` が無いテナントは、旧 `slack` 設定から
+自動で組み立てる（webhookUrl→escalation、logWebhookUrl→digest）。
+`add-channel` を初めて実行したときに新形式へ移し替えるので、通知が消えることはない。
+
+---
+
+## 担当者の返信リンクについて
+
+以前は `STAFF_REPLY_TOKEN` という共有の固定トークンをURLに載せていた。これはURLの
+sessionId を書き換えれば別の会話にも返信できる状態で、導入企業が複数になると
+「A社の担当者がB社のチャットに返信できる」ことになる。
+
+いまは **テナントの鍵で「テナント＋セッションID」に署名したトークン**を使う。
+そのセッション専用なので、sessionId を書き換えても通らない。
+
+移行期の例外として、自社（既定テナント）に限り旧トークンも受け付けている
+（Slackに投稿済みの返信リンクを生かすため）。セッションのTTLは7日なので、
+**切り替えから7日経ったら `src/lib/tenant/staff-auth.ts` の例外を削除してよい**。
+
+---
+
+## 自社（ZEST）の扱い
+
+自社も `zest` という1テナントとして動く。ただし移行を安全にするため、
+KVにテナントレコードが無い場合は環境変数から組み立てた既定値で動く
+（`src/lib/tenant/store.ts` の `builtinDefaultTenant`）。
+つまりこの変更を入れただけでは、自社サイトの挙動は何も変わらない。
+
+- 会社・サービス情報は `src/lib/agent/zest-profile.ts`（変更前の文面をそのまま移しただけ）
+- 自社のテナントレコードを作って `profile` を入れると、そちらが優先される
+- 旧キー（`session:xxx` / `ai:knowledge` / `chatlog:xxx`）は既定テナントのみ読み込みのフォールバックがある
+
+---
+
+## ローカルでの確認
+
+本番KVには導入先の会話が入っているので、検証には使わない。付属のダミーKVを使う。
+
+```bash
+node scripts/fake-kv.mjs    # 別ターミナルで起動したまま
+```
+
+```bash
+KV_REST_API_URL=http://localhost:7788 KV_REST_API_TOKEN=dummy NEXT_PUBLIC_SITE_URL=http://localhost:3100 npm run dev -- --port 3100
+```
+
+プロンプトの組み立てと通知の振り分けは、単体で確認できる。
+
+```bash
+npx tsx scripts/check-prompt.mts
+```
+
+```bash
+node scripts/sink.mjs    # 通知の受け取り先。別ターミナルで起動したまま
+```
+
+```bash
+npx tsx scripts/check-notify.mts
+```
+
+---
+
+## 環境変数
+
+テナントごとの設定はKVに移したため、環境変数は全社共通のものだけになる。
+
+| 変数 | 用途 |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude API（全社共通） |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Upstash Redis |
+| `NEXT_PUBLIC_SITE_URL` | このアプリ自身のURL（埋め込みタグ・返信リンクの基点） |
+| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | 訪問者への通知メール。差出人の表示名はテナント設定から |
+| `CRON_SECRET` | 知識同期・日次ダイジェストの認証 |
+| `DEFAULT_TENANT_SLUG` | 既定テナント（未設定なら `zest`） |
+| `SLACK_WEBHOOK_URL` ほか | 自社のテナントレコードを作るまでの後方互換 |
+
+---
+
+## まだやっていないこと
+
+- **解約時のデータ削除**：`disable` で停止はできるが、設定・profile・knowledge を
+  消すコマンドが無い。契約書にデータ消去条項を入れるなら `purge` が要る。
+  会話セッションはTTL 7日で自動的に消える。
+- **クライアント自身による情報更新**：いまはZESTが `set-profile` で反映する運用。
+  先方が書いたGoogleドキュメントを見に行く同期があると往復が減る。
+- **Notion同期の汎用性**：`Status` / `Title` / `Excerpt` / `Date` / `Category` という
+  プロパティ名を前提にしている（ZESTのブログ用スキーマ）。他社のNotionをそのまま繋げない。
+- **埋め込み元の強制**：`allowedOrigins` はローダーが伝える設置元で照合しているだけで、
+  HTTPヘッダ（`Content-Security-Policy: frame-ancestors`）では縛っていない。
+  他サイトが直接 `/embed/<slug>` をiframeで読むことは技術的には可能。
+- **テナント管理のUI**：いまはCLIのみ。社数が増えたら画面が要る。
+- **画像のアップロード**：`public/tenants/<slug>/` に置く方式はデプロイが必要。
+  社数が増えたら Vercel Blob 等へ。
+- **会話データの保持期間**：7日のまま。契約上もっと長く保持するなら設計が必要。
+- **送信ドメイン**：通知メールはZESTのドメインから送り、表示名だけ変えている。
+  導入企業のドメインから送るには先方のDNS認証が必要。
