@@ -1,0 +1,52 @@
+/**
+ * AIに渡す知識の「取り込み元」。
+ *
+ * 1社ぶんの知識を1枚のテキストで持つのではなく、取り込み元を並べて
+ * 最後に連結する形にしている。こうしておくと、
+ *   - 先方のサイトを定期的に読み直す
+ *   - 先方が書いたGoogleドキュメントを毎日読む
+ *   - 手で書いた補足を足す
+ * を同時に持てる。1つが古くなっても他に影響しない。
+ */
+
+export type KnowledgeSourceType = 'site' | 'gdoc' | 'notion' | 'text';
+
+export interface KnowledgeSource {
+  /** 取り込み元の識別子（追加時に自動採番） */
+  id: string;
+  type: KnowledgeSourceType;
+  /** 一覧に出す名前 */
+  label: string;
+  /** site / gdoc の取得元URL。notion はデータベースID */
+  url?: string;
+  /** site のとき、最大何ページまで読むか */
+  maxPages?: number;
+  /** 取り込んだ本文 */
+  text?: string;
+  /** 最後に取り込んだ日時（ISO） */
+  syncedAt?: string;
+  /** 前回の失敗理由。成功したら消える */
+  lastError?: string;
+  /** 何日おきに取り直すか。既定7日 */
+  refreshDays?: number;
+}
+
+export const DEFAULT_REFRESH_DAYS = 7;
+
+/** 取り込み元を1枚のテキストにまとめる。これがそのままプロンプトに入る */
+export function assembleKnowledge(sources: KnowledgeSource[]): string {
+  return sources
+    .filter((s) => s.text && s.text.trim())
+    .map((s) => {
+      const when = s.syncedAt ? `（${s.syncedAt.slice(0, 10)}時点）` : '';
+      return `### ${s.label}${when}\n${s.text!.trim()}`;
+    })
+    .join('\n\n');
+}
+
+/** 取り直しが必要か */
+export function needsRefresh(source: KnowledgeSource, now = Date.now()): boolean {
+  if (!source.syncedAt) return true;
+  const days = source.refreshDays ?? DEFAULT_REFRESH_DAYS;
+  return now - new Date(source.syncedAt).getTime() > days * 86400_000;
+}

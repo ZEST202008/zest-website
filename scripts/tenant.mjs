@@ -16,6 +16,10 @@
  *   node scripts/tenant.mjs add-channel --slug acme --type teams --webhook https://...
  *   node scripts/tenant.mjs add-channel --slug acme --type email --to sales@acme.co.jp --events escalation,digest
  *   node scripts/tenant.mjs channels --slug acme
+ *   node scripts/tenant.mjs add-source --slug acme --type site --url https://www.acme.co.jp
+ *   node scripts/tenant.mjs add-source --slug acme --type gdoc --url https://docs.google.com/document/d/xxx/edit
+ *   node scripts/tenant.mjs sources --slug acme
+ *   node scripts/tenant.mjs sync --slug acme
  *   node scripts/tenant.mjs remove-channel --slug acme --index 1
  *   node scripts/tenant.mjs suspend --slug acme          # 解約: 即停止（データは残す）
  *   node scripts/tenant.mjs resume  --slug acme          # 再開
@@ -126,6 +130,67 @@ async function putTenant(tenant) {
   ]);
 }
 
+const sourcesKey = (slug) => `t:${slug}:knowledge:sources`;
+
+async function getSources(slug) {
+  const raw = await kvGet(sourcesKey(slug));
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function putSources(slug, sources) {
+  await kv([['SET', sourcesKey(slug), JSON.stringify(sources)]]);
+}
+
+function nextSourceId(sources, type) {
+  return `${type}-${sources.filter((s) => s.id.startsWith(`${type}-`)).length + 1}`;
+}
+
+function describeSource(src) {
+  const synced = src.syncedAt ? src.syncedAt.slice(0, 16).replace('T', ' ') : '未取得';
+  const size = src.text ? `${src.text.length}文字` : '—';
+  const state = src.lastError ? `⚠ ${src.lastError}` : '';
+  return `  [${src.id.padEnd(10)}] ${src.type.padEnd(6)} ${synced.padEnd(17)} ${size.padEnd(9)} ${src.label}${state ? `\n               ${state}` : ''}`;
+}
+
+/** 同期は本体（サーバー）に実行させる。クロールの処理を二重に持たないため */
+async function triggerSync(slug, id) {
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? APP_URL;
+  const secret = process.env.CRON_SECRET;
+  if (!secret) {
+    console.error('CRON_SECRET が未設定です。同期はサーバー側で実行するため必要です。');
+    return;
+  }
+  const url = new URL('/api/sync-knowledge', base);
+  url.searchParams.set('tenant', slug);
+  url.searchParams.set('force', '1');
+  if (id) url.searchParams.set('source', id);
+
+  console.log(`同期を実行します: ${url.origin}${url.pathname}?tenant=${slug}`);
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${secret}` } });
+  const body = await res.text();
+  if (!res.ok) {
+    console.error(`失敗しました（HTTP ${res.status}）: ${body.slice(0, 300)}`);
+    return;
+  }
+  try {
+    const json = JSON.parse(body);
+    for (const r of json.results ?? []) {
+      for (const src of r.sources ?? []) {
+        const mark = src.status === 'updated' ? '✓' : src.status === 'failed' ? '✗' : '-';
+        console.log(`  ${mark} ${src.id} ${src.status}${src.detail ? ` — ${src.detail}` : ''}${src.chars ? ` (${src.chars}文字)` : ''}`);
+      }
+    }
+  } catch {
+    console.log(body.slice(0, 300));
+  }
+}
+
 function embedSnippet(slug) {
   return `<script src="${APP_URL}/embed/${slug}/widget.js" async></script>`;
 }
@@ -170,12 +235,13 @@ function missingItems(t) {
   return missing;
 }
 
-function printTenant(t) {
+function printTenant(t, status = null, sources = []) {
   const shown = {
     ...t,
     replySecret: t.replySecret ? `（設定済み・${t.replySecret.length}文字）` : '（未設定）',
     profile: t.profile ? `（${t.profile.length}文字）` : '（未設定）',
     notifications: `（${effectiveChannels(t).length}件・下に一覧）`,
+    profileSources: `（${sources.length}件・下に一覧）`,
     slack: t.slack ? '（旧形式。下の一覧に反映済み）' : undefined,
   };
   console.log(JSON.stringify(shown, null, 2));
@@ -190,6 +256,23 @@ function printTenant(t) {
   console.log(`\n通知先（${channels.length}件）:`);
   if (channels.length === 0) console.log('  （なし）');
   channels.forEach((c, i) => console.log(describeChannel(c, i)));
+
+  if (status) {
+    console.log(`\n直近の通知（${status.updatedAt?.slice(0, 16).replace('T', ' ')}）:`);
+    for (const [event, records] of Object.entries(status.lastByEvent ?? {})) {
+      for (const r of records) {
+        console.log(`  ${r.ok ? '✓' : '✗'} ${event.padEnd(11)} ${r.type}${r.error ? ` — ${r.error}` : ''}`);
+      }
+    }
+    if (status.failing?.length) {
+      console.log(`  ⚠ 失敗したままの宛先が${status.failing.length}件あります（Webhookの失効を確認してください）`);
+    }
+  }
+
+  if (sources.length) {
+    console.log(`\n知識の取り込み元（${sources.length}件）:`);
+    sources.forEach((src) => console.log(describeSource(src)));
+  }
 
   console.log(`\n埋め込みタグ:\n  ${embedSnippet(t.slug)}`);
   const missing = missingItems(t);
@@ -272,7 +355,78 @@ async function main() {
     case 'show': {
       const t = await getTenant(args.slug);
       if (!t) return console.error(`見つかりません: ${args.slug}`);
-      printTenant(t);
+      const rawStatus = await kvGet(`t:${args.slug}:notify:status`);
+      printTenant(t, rawStatus ? JSON.parse(rawStatus) : null, await getSources(args.slug));
+      return;
+    }
+
+    case 'sources': {
+      const sources = await getSources(args.slug);
+      console.log(`知識の取り込み元（${sources.length}件）:`);
+      if (sources.length === 0) {
+        console.log('  （なし）add-source で追加してください。');
+      }
+      sources.forEach((src) => console.log(describeSource(src)));
+      return;
+    }
+
+    case 'add-source': {
+      const t = await getTenant(args.slug);
+      if (!t) return console.error(`見つかりません: ${args.slug}`);
+
+      const type = args.type;
+      if (!['site', 'gdoc', 'notion', 'text'].includes(type)) {
+        return console.error('--type は site / gdoc / notion / text のいずれかです。');
+      }
+
+      const sources = await getSources(args.slug);
+      const source = { id: nextSourceId(sources, type), type, label: args.label ?? '' };
+
+      if (type === 'text') {
+        if (!args.file) return console.error('--file でテキストファイルを指定してください。');
+        source.text = readFileSync(resolve(args.file), 'utf8');
+        source.syncedAt = new Date().toISOString();
+        source.label ||= `手入力（${args.file}）`;
+      } else {
+        if (!args.url) return console.error('--url は必須です。');
+        source.url = args.url;
+        source.label ||=
+          type === 'site' ? `サイト（${args.url}）` : type === 'gdoc' ? 'Googleドキュメント' : 'Notion';
+        if (type === 'site') source.maxPages = Number(args['max-pages'] ?? 15);
+      }
+      if (args['refresh-days']) source.refreshDays = Number(args['refresh-days']);
+
+      sources.push(source);
+      await putSources(args.slug, sources);
+      console.log(`取り込み元を追加しました: ${source.id}（${source.label}）`);
+
+      if (type === 'gdoc') {
+        console.log('※ 先方に共有設定を「リンクを知っている全員が閲覧可」にしてもらってください。');
+      }
+      if (type !== 'text') {
+        console.log(`いますぐ読み込むには: node scripts/tenant.mjs sync --slug ${args.slug}`);
+      }
+      return;
+    }
+
+    case 'remove-source': {
+      const sources = await getSources(args.slug);
+      const next = sources.filter((s) => s.id !== args.id);
+      if (next.length === sources.length) {
+        console.error(`見つかりません: ${args.id}`);
+        sources.forEach((src) => console.log(describeSource(src)));
+        return;
+      }
+      await putSources(args.slug, next);
+      console.log(`取り込み元を削除しました: ${args.id}`);
+      console.log('※ 連結済みの知識は次回の同期で作り直されます。');
+      return;
+    }
+
+    case 'sync': {
+      const t = await getTenant(args.slug);
+      if (!t) return console.error(`見つかりません: ${args.slug}`);
+      await triggerSync(args.slug, args.id);
       return;
     }
 

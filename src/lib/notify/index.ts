@@ -15,6 +15,7 @@ import { sendSlackEscalation, sendSlackDigest } from './slack';
 import { sendTeamsEscalation, sendTeamsDigest } from './teams';
 import { sendEmailEscalation, sendEmailDigest } from './email';
 import { sendWebhookEscalation, sendWebhookDigest } from './webhook';
+import { recordDelivery } from './status';
 
 export type { EscalationContext, DigestContext } from './types';
 
@@ -79,7 +80,7 @@ export async function notifyEscalation(ctx: EscalationContext): Promise<Delivery
     return [];
   }
 
-  return Promise.all(
+  const results = await Promise.all(
     targets.map((target) =>
       deliver(target, () => {
         switch (target.type) {
@@ -95,6 +96,10 @@ export async function notifyEscalation(ctx: EscalationContext): Promise<Delivery
       })
     )
   );
+
+  // 届いたかどうかを残す（Webhookの失効に気づけるように）
+  await recordDelivery(ctx.tenant.slug, 'escalation', results, targets.map((t) => t.label));
+  return results;
 }
 
 /** 日次ダイジェストを、設定された全チャンネルへ送る */
@@ -102,7 +107,7 @@ export async function notifyDigest(ctx: DigestContext): Promise<DeliveryResult[]
   const targets = resolveTargets(ctx.tenant).filter((t) => wants(t, 'digest'));
   if (targets.length === 0) return [];
 
-  return Promise.all(
+  const results = await Promise.all(
     targets.map((target) =>
       deliver(target, () => {
         switch (target.type) {
@@ -118,4 +123,7 @@ export async function notifyDigest(ctx: DigestContext): Promise<DeliveryResult[]
       })
     )
   );
+
+  await recordDelivery(ctx.tenant.slug, 'digest', results, targets.map((t) => t.label));
+  return results;
 }

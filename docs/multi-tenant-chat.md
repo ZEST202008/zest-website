@@ -18,7 +18,11 @@ node scripts/tenant.mjs create \
   --header-color "#102a43" \
   --support-email "info@acme.co.jp"
 
-# 2) 会社・サービス情報を入れる（これがAIの答えの元になる）
+# 2) 会社・サービス情報を入れる
+#    先に先方のサイトを読ませると下地ができる（ここが一番時間を食う作業）
+node scripts/tenant.mjs add-source --slug acme --type site --url https://www.acme.co.jp
+node scripts/tenant.mjs sync --slug acme
+#    そのうえで、要点を手で整えたものを profile に入れる
 node scripts/tenant.mjs set-profile --slug acme --file ./acme-profile.md
 
 # 3) 通知先を決める（Slack / Teams / メール / Webhook から必要なだけ）
@@ -44,7 +48,10 @@ node scripts/tenant.mjs show --slug acme
 | `list` | 全テナントの一覧（未設定項目の件数つき） |
 | `show --slug x` | 1社の設定と埋め込みタグを表示 |
 | `set --slug x --color ...` | 設定の変更（色・アイコン・吹き出し文言など） |
-| `channels --slug x` | 通知先の一覧 |
+| `channels --slug x` | 通知先の一覧と直近の到達状況 |
+| `sources --slug x` | 知識の取り込み元の一覧 |
+| `add-source` / `remove-source` | 取り込み元の追加・削除 |
+| `sync --slug x` | 取り込み元をいますぐ読み直す |
 | `add-channel` / `remove-channel` | 通知先の追加・削除 |
 | `disable --slug x` / `enable --slug x` | 停止・再開（解約時は disable） |
 
@@ -93,6 +100,47 @@ t:{slug}:rl:chat:{ip}           レート制限のカウンタ
 
 ---
 
+## 知識の渡し方
+
+AIが答えられる内容は2つで決まる。
+
+| | 中身 | 更新 |
+|---|---|---|
+| `profile` | 会社・サービスの芯。料金や方針など、間違えてはいけない部分 | ZESTが `set-profile` で差し替え。即時 |
+| 取り込み元 | サイト・Googleドキュメント・Notionから自動で集めた内容 | Cronで日次。既定は7日ごとに取り直す |
+
+`profile` は手で整えた正本、取り込み元は自動で集まる補足、という分担。
+取り込み元が古くなっても `profile` は変わらないので、料金などが勝手に書き換わることはない。
+
+### 取り込み元の種類
+
+| 種類 | 追加のしかた | 用途 |
+|---|---|---|
+| `site` | `--type site --url https://... [--max-pages 15]` | 先方のサイトを読む。**導入初日にこれを回すと下地ができる** |
+| `gdoc` | `--type gdoc --url https://docs.google.com/document/d/.../edit` | 先方が書いたドキュメントを読む。更新は先方が書き換えるだけ |
+| `notion` | `--type notion --url <データベースID>` | ZESTのブログ用スキーマ専用 |
+| `text` | `--type text --file ./note.md` | 手で足す補足 |
+
+```bash
+node scripts/tenant.mjs add-source --slug acme --type site --url https://www.acme.co.jp
+node scripts/tenant.mjs sync --slug acme
+node scripts/tenant.mjs sources --slug acme   # 取得日時・文字数・失敗理由が出る
+```
+
+**サイトの読み方**：robots.txt の Disallow を見て、同じホストの中だけを、
+指定ページ数まで、1ページずつ（0.5秒あけて）読む。スクリプト・ナビ・フッターは
+落として本文だけ残す。PDFや画像は読まない。
+
+**Googleドキュメント**：先方に「リンクを知っている全員が閲覧可」にしてもらい、
+公開エクスポート（`?format=txt`）を読む。OAuthを挟まないので、先方の作業は
+共有設定1回だけ。以降は普段どおり書き換えるだけで反映される。
+非公開のままだとログイン画面が返るので、その場合は理由を出して失敗にする。
+
+**取り込みに失敗したとき**：前回の本文は残したまま `lastError` に理由を記録する。
+空にしてしまうとAIが何も答えられなくなるため。`sources` コマンドで確認できる。
+
+---
+
 ## 通知先（Slack以外にも出せる）
 
 「どの出来事を、どのツールへ送るか」をテナント設定の配列で持つ。
@@ -122,6 +170,10 @@ node scripts/tenant.mjs add-channel --slug acme --type email --to "sales@acme.co
 
 1つのチャンネルが失敗しても他には送る。通知の失敗で会話そのものを止めないため、
 送信結果は例外ではなく配列で返している（`notifyEscalation` の戻り値）。
+
+**届いたかどうかの確認**：Webhookは先方の都合で失効することがあり、そうなると
+通知は黙って止まる。最後の送信結果を記録しているので、`show` または `channels` で
+確認できる（失敗したままの宛先には警告が出る）。
 
 **旧形式との互換**：`notifications` が無いテナントは、旧 `slack` 設定から
 自動で組み立てる（webhookUrl→escalation、logWebhookUrl→digest）。
@@ -225,12 +277,11 @@ npx tsx scripts/check-notify.mts
 
 ## まだやっていないこと
 
-- **クライアント自身による情報更新**：いまはZESTが `set-profile` で反映する運用。
-  先方が書いたGoogleドキュメントを見に行く同期があると往復が減る。
-- **Notion同期の汎用性**：`Status` / `Title` / `Excerpt` / `Date` / `Category` という
-  プロパティ名を前提にしている（ZESTのブログ用スキーマ）。他社のNotionをそのまま繋げない。
 - **テナント管理のUI**：いまはCLIのみ。社数が増えたら画面が要る。
 - **画像のアップロード**：`public/tenants/<slug>/` に置く方式はデプロイが必要。
   社数が増えたら Vercel Blob 等へ。
 - **送信ドメイン**：通知メールはZESTのドメインから送り、表示名だけ変えている。
   導入企業のドメインから送るには先方のDNS認証が必要。
+- **Googleドキュメント取り込みの実地確認**：URLの解析と失敗時の扱いは確認済みだが、
+  実際に共有されたドキュメントからの取得はまだ試していない（手元に対象が無いため）。
+  1社目で使う前に、共有設定済みのドキュメントで1度確かめること。
