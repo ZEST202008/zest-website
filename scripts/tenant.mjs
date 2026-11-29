@@ -15,7 +15,13 @@
  *   node scripts/tenant.mjs set-profile --slug acme --file ./acme-profile.md
  *   node scripts/tenant.mjs add-channel --slug acme --type teams --webhook https://...
  *   node scripts/tenant.mjs add-channel --slug acme --type email --to sales@acme.co.jp --events escalation,digest
+ *   node scripts/tenant.mjs add-channel --slug zest --type slack --webhook https://... --events knowledge_changed
  *   node scripts/tenant.mjs channels --slug acme
+ *   node scripts/tenant.mjs members --slug acme
+ *   node scripts/tenant.mjs add-member --slug acme --email tanaka@acme.co.jp --name 田中 --role editor
+ *   node scripts/tenant.mjs remove-member --slug acme --email tanaka@acme.co.jp
+ *   node scripts/tenant.mjs history --slug acme
+ *   node scripts/tenant.mjs set --slug acme --service-plan self --client-edit on
  *   node scripts/tenant.mjs add-source --slug acme --type site --url https://www.acme.co.jp
  *   node scripts/tenant.mjs add-source --slug acme --type gdoc --url https://docs.google.com/document/d/xxx/edit
  *   node scripts/tenant.mjs sources --slug acme
@@ -246,6 +252,10 @@ function printTenant(t, status = null, sources = []) {
   };
   console.log(JSON.stringify(shown, null, 2));
 
+  console.log('\n責任分界:');
+  console.log(`  運用プラン      : ${t.servicePlan === 'self' ? 'self（先方が自分で更新）' : 'managed（伴走型・既定）'}`);
+  console.log(`  先方の編集      : ${t.clientCanEdit === false ? 'off（ペンはZESTが持つ）' : 'on（既定）'}`);
+
   console.log('\n見た目:');
   console.log(`  アクセントカラー: ${t.brandColor ?? '（既定）'}`);
   console.log(`  ヘッダー色      : ${t.headerColor ?? '（既定の紺）'}`);
@@ -286,6 +296,54 @@ function printTenant(t, status = null, sources = []) {
 }
 
 /** --key で渡された項目を設定に反映する */
+
+// ── 担当者（クライアント画面に入る人）────────────────────────
+const membersKey = (slug) => `t:${slug}:members`;
+const emailIndexKey = (email) => `member:${email.trim().toLowerCase()}`;
+
+async function getMembers(slug) {
+  const raw = await kvGet(membersKey(slug));
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function getEmailIndex(email) {
+  const raw = await kvGet(emailIndexKey(email));
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 担当者一覧と、アドレスごとの逆引きを同時に書く（片方だけ残らないように） */
+async function putMembers(slug, members, indexUpdates = []) {
+  const commands = [['SET', membersKey(slug), JSON.stringify(members)]];
+  for (const { email, slugs } of indexUpdates) {
+    commands.push(
+      slugs.length
+        ? ['SET', emailIndexKey(email), JSON.stringify([...new Set(slugs)].sort())]
+        : ['DEL', emailIndexKey(email)]
+    );
+  }
+  await kv(commands);
+}
+
+function describeMember(m) {
+  const flags = [m.role === 'viewer' ? '閲覧のみ' : '編集可', m.disabled ? '無効' : null]
+    .filter(Boolean)
+    .join('・');
+  const last = m.lastLoginAt ? `最終ログイン ${m.lastLoginAt.slice(0, 16).replace('T', ' ')}` : '未ログイン';
+  return `  ${m.email}${m.name ? `（${m.name}）` : ''}  ${flags}  ${last}`;
+}
+
 function applyFields(t, args) {
   if (args.company) t.companyName = args.company;
   if (args.display) t.displayName = args.display;
@@ -309,6 +367,18 @@ function applyFields(t, args) {
   if (args['from-name']) t.emailFromName = args['from-name'];
   if (args['email-footer']) t.emailFooter = args['email-footer'];
   if (args.plan) t.plan = args.plan;
+  if (args['service-plan']) {
+    if (!['managed', 'self'].includes(args['service-plan'])) {
+      throw new Error('--service-plan は managed / self のいずれかです。');
+    }
+    t.servicePlan = args['service-plan'];
+  }
+  if (args['client-edit']) {
+    if (!['on', 'off'].includes(args['client-edit'])) {
+      throw new Error('--client-edit は on / off のいずれかです。');
+    }
+    t.clientCanEdit = args['client-edit'] === 'on';
+  }
   if (args['notion-db']) t.notionBlogDbId = args['notion-db'];
 
   if (args['slack-webhook']) t.slack = { ...t.slack, webhookUrl: args['slack-webhook'] };
@@ -511,8 +581,10 @@ async function main() {
         ? String(args.events).split(',').map((e) => e.trim()).filter(Boolean)
         : ['escalation'];
       for (const e of events) {
-        if (!['escalation', 'digest'].includes(e)) {
-          return console.error(`--events に使えるのは escalation / digest です（受け取った値: ${e}）`);
+        if (!['escalation', 'digest', 'knowledge_changed'].includes(e)) {
+          return console.error(
+            `--events に使えるのは escalation / digest / knowledge_changed です（受け取った値: ${e}）`
+          );
         }
       }
 
@@ -581,6 +653,110 @@ async function main() {
       return;
     }
 
+    case 'members': {
+      const t = await getTenant(args.slug);
+      if (!t) return console.error(`見つかりません: ${args.slug}`);
+      const members = await getMembers(args.slug);
+      console.log(`${t.companyName} の担当者（${members.length}名）:`);
+      if (members.length === 0) {
+        console.log('  （なし）クライアント画面にはまだ誰も入れません。');
+      }
+      members.forEach((m) => console.log(describeMember(m)));
+      console.log(`\n画面のURL: ${APP_URL}/client`);
+      if (!process.env.CLIENT_AUTH_SECRET) {
+        console.log('※ CLIENT_AUTH_SECRET が未設定のため、クライアント画面は閉じています。');
+      }
+      return;
+    }
+
+    case 'add-member': {
+      const t = await getTenant(args.slug);
+      if (!t) return console.error(`見つかりません: ${args.slug}`);
+      if (!args.email) return console.error('--email が必要です。');
+
+      const email = String(args.email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return console.error(`メールアドレスの形式が正しくありません: ${email}`);
+      }
+      const role = args.role ?? 'editor';
+      if (!['editor', 'viewer'].includes(role)) {
+        return console.error('--role は editor / viewer のいずれかです。');
+      }
+
+      const members = await getMembers(args.slug);
+      const existing = members.find((m) => m.email === email);
+      const member = {
+        email,
+        ...(args.name ? { name: String(args.name) } : existing?.name ? { name: existing.name } : {}),
+        role,
+        addedAt: existing?.addedAt ?? new Date().toISOString(),
+        ...(existing?.lastLoginAt ? { lastLoginAt: existing.lastLoginAt } : {}),
+      };
+      const next = existing
+        ? members.map((m) => (m.email === email ? member : m))
+        : [...members, member];
+
+      const slugs = [...(await getEmailIndex(email)), args.slug];
+      await putMembers(args.slug, next, [{ email, slugs }]);
+
+      console.log(`${existing ? '更新' : '追加'}しました: ${email}（${role === 'viewer' ? '閲覧のみ' : '編集可'}）`);
+      console.log(`${APP_URL}/client でメールアドレスを入れるとログインリンクが届きます。`);
+      return;
+    }
+
+    case 'remove-member': {
+      if (!args.email) return console.error('--email が必要です。');
+      const email = String(args.email).trim().toLowerCase();
+      const members = await getMembers(args.slug);
+      const next = members.filter((m) => m.email !== email);
+      if (next.length === members.length) return console.error(`登録がありません: ${email}`);
+
+      const slugs = (await getEmailIndex(email)).filter((sl) => sl !== args.slug);
+      await putMembers(args.slug, next, [{ email, slugs }]);
+      console.log(`削除しました: ${email}`);
+      return;
+    }
+
+    case 'disable-member':
+    case 'enable-member': {
+      if (!args.email) return console.error('--email が必要です。');
+      const email = String(args.email).trim().toLowerCase();
+      const disable = command === 'disable-member';
+      const members = await getMembers(args.slug);
+      if (!members.some((m) => m.email === email)) {
+        return console.error(`登録がありません: ${email}`);
+      }
+      const next = members.map((m) => {
+        if (m.email !== email) return m;
+        const copy = { ...m };
+        if (disable) copy.disabled = true;
+        else delete copy.disabled;
+        return copy;
+      });
+      await putMembers(args.slug, next);
+      console.log(`${disable ? '無効にしました' : '有効に戻しました'}: ${email}`);
+      return;
+    }
+
+    case 'history': {
+      const t = await getTenant(args.slug);
+      if (!t) return console.error(`見つかりません: ${args.slug}`);
+      const raw = await kvGet(`t:${args.slug}:knowledge:history`);
+      const revisions = raw ? JSON.parse(raw) : [];
+      console.log(`${t.companyName} の編集履歴（${revisions.length}件）:`);
+      if (revisions.length === 0) console.log('  （なし）');
+      for (const r of revisions) {
+        const who = r.editor?.kind === 'zest' ? 'ZEST' : r.editor?.name ?? r.editor?.id ?? '不明';
+        const delta = (r.afterChars ?? 0) - (r.before?.length ?? 0);
+        console.log(
+          `  ${r.at?.slice(0, 16).replace('T', ' ')}  ${r.label}  ${who}  ${delta >= 0 ? '+' : ''}${delta}文字${
+            r.restoredFrom ? '（戻した記録）' : ''
+          }${r.restorable ? '' : '（戻せない）'}`
+        );
+      }
+      return;
+    }
+
     case 'disable':
     case 'suspend': {
       const t = await getTenant(args.slug);
@@ -626,7 +802,19 @@ async function main() {
         keys.push(...(result?.[1] ?? []));
       } while (cursor !== '0');
 
-      const commands = [];
+      // 担当者の逆引き（member:{email}）は t:{slug}:* の外にあるので別に片付ける
+      const members = await getMembers(args.slug);
+      const indexCommands = [];
+      for (const m of members) {
+        const rest = (await getEmailIndex(m.email)).filter((sl) => sl !== args.slug);
+        indexCommands.push(
+          rest.length
+            ? ['SET', emailIndexKey(m.email), JSON.stringify(rest)]
+            : ['DEL', emailIndexKey(m.email)]
+        );
+      }
+
+      const commands = [...indexCommands];
       if (keys.length) commands.push(['DEL', ...keys]);
       commands.push(['DEL', tenantKey(args.slug)]);
       commands.push(['SREM', 'tenants', args.slug]);
@@ -646,6 +834,7 @@ async function main() {
 
       console.log(`完全に削除しました: ${args.slug}`);
       console.log(`  削除したキー: ${keys.length + 1}件`);
+      console.log(`  担当者の逆引き: ${indexCommands.length}件を整理`);
       console.log(`  記録: purge-log:${args.slug}`);
       console.log('※ Upstashのバックアップに残っている分はこの操作では消えません。');
       return;

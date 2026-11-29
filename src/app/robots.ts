@@ -8,8 +8,9 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        // スタッフ返信画面・API・短縮リンク・配信停止はインデックスさせない
-        disallow: ['/api/', '/staff/', '/r/', '/u/'],
+        // スタッフ返信画面・管理画面・API・短縮リンク・配信停止はインデックスさせない
+        // （各ページにも noindex を入れているが、クロール自体をさせない）
+        disallow: ['/api/', '/staff/', '/admin/', '/client/', '/r/', '/u/'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

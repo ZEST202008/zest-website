@@ -6,6 +6,8 @@ import { getTenant } from '@/lib/tenant/store';
 import { getNotifyStatus } from '@/lib/notify/status';
 import { getSources } from '@/lib/knowledge/store';
 import { resolveTargets } from '@/lib/notify';
+import { getMembers } from '@/lib/client-auth/members';
+import { getRevisions } from '@/lib/knowledge/history';
 import Actions from '../Actions';
 
 export const metadata: Metadata = {
@@ -40,7 +42,12 @@ export default async function TenantDetail({ params }: { params: Promise<{ slug:
   const tenant = await getTenant(slug);
   if (!tenant) notFound();
 
-  const [status, sources] = await Promise.all([getNotifyStatus(slug), getSources(slug)]);
+  const [status, sources, members, revisions] = await Promise.all([
+    getNotifyStatus(slug),
+    getSources(slug),
+    getMembers(slug),
+    getRevisions(slug),
+  ]);
   const channels = resolveTargets(tenant);
   const appUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com';
 
@@ -133,6 +140,75 @@ export default async function TenantDetail({ params }: { params: Promise<{ slug:
               </li>
             ))}
           </ul>
+        </Section>
+
+        <Section title={`クライアント画面の担当者（${members.length}名）`}>
+          <dl className="mb-3">
+            <Row
+              label="運用プラン"
+              value={
+                tenant.servicePlan === 'self'
+                  ? 'self（先方が自分で更新）'
+                  : 'managed（伴走型・既定）'
+              }
+            />
+            <Row
+              label="先方の編集"
+              value={
+                tenant.clientCanEdit === false
+                  ? 'off（ペンはZESTが持つ）'
+                  : 'on（事実は先方が直せる）'
+              }
+            />
+          </dl>
+
+          {members.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              まだ誰も入れません（<code>add-member</code> で登録）。
+            </p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {members.map((m) => (
+                <li key={m.email} className="text-slate-800">
+                  {m.email}
+                  {m.name && <span className="text-slate-500 ml-1">（{m.name}）</span>}
+                  <span className="text-xs text-slate-400 ml-2">
+                    {m.role === 'viewer' ? '閲覧のみ' : '編集可'}
+                    {m.disabled && '・無効'}
+                  </span>
+                  <span className="text-xs text-slate-400 ml-2">
+                    {m.lastLoginAt
+                      ? `最終ログイン ${m.lastLoginAt.slice(0, 16).replace('T', ' ')}`
+                      : '未ログイン'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section title={`編集の記録（${revisions.length}件）`}>
+          {revisions.length === 0 ? (
+            <p className="text-sm text-slate-500">まだ編集はありません。</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {revisions.slice(0, 10).map((r) => (
+                <li key={r.id} className="text-slate-800">
+                  <span className="text-xs text-slate-400">
+                    {r.at.slice(0, 16).replace('T', ' ')}
+                  </span>
+                  <span className="font-bold ml-2">{r.label}</span>
+                  <span className="text-xs text-slate-500 ml-2">
+                    {r.editor.kind === 'zest' ? 'ZEST' : `先方：${r.editor.name}`}
+                  </span>
+                  <span className="text-xs text-slate-400 ml-2">
+                    {r.before.length} → {r.afterChars}文字
+                    {r.restoredFrom && '・戻した記録'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Section>
 
         <Actions slug={tenant.slug} isActive={tenant.isActive} />

@@ -29,7 +29,10 @@ node scripts/tenant.mjs set-profile --slug acme --file ./acme-profile.md
 node scripts/tenant.mjs add-channel --slug acme --type teams \
   --webhook "https://prod-00.japaneast.logic.azure.com/..." --label "営業チーム"
 
-# 4) 設定の確認（足りない項目が表示される）
+# 4) 先方の担当者を登録する（この人たちが /client に入れる）
+node scripts/tenant.mjs add-member --slug acme --email tanaka@acme.co.jp --name 田中
+
+# 5) 設定の確認（足りない項目が表示される）
 node scripts/tenant.mjs show --slug acme
 ```
 
@@ -54,6 +57,10 @@ node scripts/tenant.mjs show --slug acme
 | `sync --slug x` | 取り込み元をいますぐ読み直す |
 | `add-channel` / `remove-channel` | 通知先の追加・削除 |
 | `disable --slug x` / `enable --slug x` | 停止・再開（解約時は disable） |
+| `members --slug x` | クライアント画面に入れる担当者の一覧 |
+| `add-member` / `remove-member` | 担当者の追加・削除 |
+| `disable-member` / `enable-member` | 担当者を消さずに止める・戻す |
+| `history --slug x` | 事実の編集履歴 |
 
 ---
 
@@ -108,6 +115,85 @@ npx tsx scripts/avatar.mts --slug acme --file ./acme-logo.png
 
 ---
 
+## クライアント画面（/client）
+
+先方の担当者が入る画面。`/admin` はZEST社内用（共通パスワード・全社見える）で、
+こちらは**会社ごとに分かれた、先方のための画面**。別物。
+
+### 置いているもの
+
+順番にそのまま意味がある。先方がまず見たいのは会話であって、知識の編集ではない。
+
+1. **会話の一覧** — 直近の問い合わせ。担当者対応がついたものに印
+2. **会話1件** — やり取り全文と、**その場で訂正を足す欄**
+3. **AIが見ている情報** — 会社情報・訂正・補足の編集、取り込み元の状態
+4. **いまAIに渡している内容** — 組み上がった事実をそのまま表示（動作のプロンプトは出さない）
+5. **編集の記録** — 誰がいつ何を変えたか。1クリックで戻せる
+
+会話から訂正を足せることがこの画面の中心。Googleドキュメントでは
+「どの回答が間違っていたか」という文脈とセットで直すことができない。
+
+### ログイン（パスワードを使わない）
+
+| | |
+|---|---|
+| 入り方 | `/client` でメールアドレスを入れる → リンクがメールで届く |
+| リンク | 15分・1回限り（使い捨ての印をKVに置き、使った瞬間に消す） |
+| セッション | 12時間。Cookieは HttpOnly、テナントは焼き込まない |
+| 権限の確認 | 画面を開くたびに担当者一覧を引き直す（**外した瞬間に入れなくなる**） |
+| 無効化 | `remove-member` か `disable-member` |
+
+パスワードを持たせていない理由は3つ。保存するものが無いので漏れない。
+誰が編集したかがアドレスで必ず分かる（履歴の価値はここにある）。
+退職時の権限剥奪が一覧から消すだけで済む。
+
+登録の有無で応答を変えない（未登録のアドレスでも「送りました」と返す）。
+どの会社が導入しているかを外から調べられないようにするため。
+
+```bash
+node scripts/tenant.mjs add-member --slug acme --email tanaka@acme.co.jp --name 田中 --role editor
+node scripts/tenant.mjs add-member --slug acme --email bucho@acme.co.jp --role viewer   # 閲覧のみ
+node scripts/tenant.mjs members --slug acme
+node scripts/tenant.mjs disable-member --slug acme --email tanaka@acme.co.jp
+node scripts/tenant.mjs remove-member --slug acme --email tanaka@acme.co.jp
+```
+
+### 編集できるかの判定
+
+| 条件 | 結果 |
+|---|---|
+| `role: viewer` | 閲覧のみ（画面は開ける） |
+| `clientCanEdit: false` | 編集不可。「ペンはZESTが持つ」運用の先方だけに使う |
+| それ以外 | 編集できる（既定） |
+
+```bash
+node scripts/tenant.mjs set --slug acme --service-plan self --client-edit on
+```
+
+`servicePlan` は請求と役割の区分で、権限ではない。
+
+| | 事実の更新 | ZESTの役割 |
+|---|---|---|
+| `managed`（既定） | ZESTが代行もできる | 会話を定期的に見て改善提案 |
+| `self` | 先方が自分で | 動作の設計と障害対応のみ |
+
+### 変更履歴とロールバック
+
+編集を禁じるのではなく、戻せるようにしている。禁じると情報の更新が全部ZESTの
+作業になり、社数ぶん人手が必要になる（AppSheetで1社ずつ作っていたのと同じ構造）。
+
+- 記録するのは**人の編集だけ**。自動取り込みは毎回差分が出るので混ぜない
+  （取り込みの状況は `sources` の `syncedAt` / `lastError` で見る）
+- 最大30件。変更前の本文が4万文字を超えるものは「戻せない」印をつける
+  （戻せると表示して実際は戻せない、を避けるため）
+- 戻す操作も1件の変更として記録する
+
+```bash
+node scripts/tenant.mjs history --slug acme
+```
+
+---
+
 ## 停止したときの挙動
 
 `suspend` すると、埋め込みページもローダーも即座に404になる。
@@ -138,21 +224,44 @@ npx tsx scripts/avatar.mts --slug acme --file ./acme-logo.png
 t:{slug}:session:{sessionId}    会話1本（TTL 7日）
 t:{slug}:knowledge              自動同期した知識
 t:{slug}:chatlog:{YYYY-MM-DD}   その日のセッションID一覧（TTL 2日）
+t:{slug}:sessions:index         新しい順のセッションID（クライアント画面の一覧用・最大500件）
+t:{slug}:knowledge:history      事実の変更履歴（最大30件・ロールバック用）
+t:{slug}:members                クライアント画面に入れる担当者
 t:{slug}:rl:chat:{ip}           レート制限のカウンタ
+member:{email}                  そのアドレスが入れるテナントの逆引き（t:{slug}:* の外）
+client:login:{nonce}            ログインリンクの使い捨ての印（TTL 15分）
 ```
+
+`member:{email}` だけ `t:{slug}:` の外にあるので、`purge` では SCAN とは別に片付けている。
 
 ---
 
 ## 知識の渡し方
 
-AIが答えられる内容は2つで決まる。
+### 誰が何に責任を持つか
+
+分けているのは権限ではなく、**責任の種類**。
+
+| | 中身 | 持ち主 | 理由 |
+|---|---|---|---|
+| **動作** | 口調・スコープ外の断り方・担当者へ繋ぐ条件（`persona` / `scopeNote` / `escalationPolicy`） | **ZEST** | AIの振る舞いの設計。先方が判断できる領域ではない |
+| **事実** | 料金・商品・営業時間・FAQ（`profile` / 取り込み元） | **クライアント** | 先方しか知らない。正しいか確かめられるのも先方だけ |
+
+事実の正確性をZESTが保証するのは、構造的に守れない約束になる（先方の料金表が
+正しいかをZESTは検証できない）。先方が自分で直せる形にしたうえで、
+**変更をZESTに通知し、いつでも戻せる**ようにして担保している。
+
+クライアント画面（`/client`）からは事実だけが編集できる。動作はCLIからのみ。
+
+### 中身の構成
 
 | | 中身 | 更新 |
 |---|---|---|
-| `profile` | 会社・サービスの芯。料金や方針など、間違えてはいけない部分 | ZESTが `set-profile` で差し替え。即時 |
+| `profile` | 会社・サービスの芯。料金や方針 | 先方が画面から、またはZESTが `set-profile` で。即時 |
+| 訂正・補足（`text-correction`） | 会話を見て気づいたずれの追記 | 先方が画面から。会話ログからも足せる |
 | 取り込み元 | サイト・Googleドキュメント・Notionから自動で集めた内容 | Cronで日次。既定は7日ごとに取り直す |
 
-`profile` は手で整えた正本、取り込み元は自動で集まる補足、という分担。
+訂正・補足を `profile` と分けているのは、追記なら既にある記述を壊さないため。
 取り込み元が古くなっても `profile` は変わらないので、料金などが勝手に書き換わることはない。
 
 ### 取り込み元の種類
@@ -197,6 +306,24 @@ node scripts/tenant.mjs sources --slug acme   # 取得日時・文字数・失�
 | Teams | `--type teams --webhook <URL> [--format adaptive\|messagecard]` | 既定は `adaptive`（Power Automateのワークフロー用）。旧来のOffice 365コネクタは `messagecard` |
 | メール | `--type email --to "a@x.co.jp,b@x.co.jp"` | Resendで送信。宛先ごとに個別送信（他の担当者のアドレスが見えないように） |
 | 任意のWebhook | `--type webhook --url <URL> [--secret <鍵>]` | kintone・HubSpot・社内システム等。鍵を設定すると `X-Zest-Signature`（HMAC-SHA256）が付く |
+
+**出来事（`--events`）は3種類**。
+
+| 出来事 | いつ | 既定で送るか |
+|---|---|---|
+| `escalation` | 担当者への引き継ぎが起きたとき | ○（`--events` 未指定ならこれだけ） |
+| `digest` | 日次のまとめ | |
+| `knowledge_changed` | 事実が編集されたとき | |
+
+`knowledge_changed` は宛先が2系統ある。そのテナント自身の宛先に加えて、
+**先方が編集したときは既定テナント（ZEST）の宛先にも送る**。
+先方が自分で直せるようにした代わりに、黙って変わらないことを担保する部分なので、
+ZEST側に1つ受け口を作っておく。
+
+```bash
+node scripts/tenant.mjs add-channel --slug zest --type slack \
+  --webhook https://hooks.slack.com/services/xxx --events knowledge_changed
+```
 
 流す出来事は `--events` で指定する（既定は `escalation` のみ）。
 
@@ -269,8 +396,14 @@ node scripts/fake-kv.mjs    # 別ターミナルで起動したまま
 ```
 
 ```bash
-KV_REST_API_URL=http://localhost:7788 KV_REST_API_TOKEN=dummy NEXT_PUBLIC_SITE_URL=http://localhost:3100 npm run dev -- --port 3100
+KV_REST_API_URL=http://localhost:7788 KV_REST_API_TOKEN=dummy \
+NEXT_PUBLIC_SITE_URL=http://localhost:3100 ADMIN_PASSWORD=testadmin \
+CLIENT_AUTH_SECRET=testclient npm run dev -- --port 3100
 ```
+
+`RESEND_API_KEY` が無い開発環境では、ログインリンクをメールの代わりに
+サーバーのログへ出す（`[client-auth] dev login link for ...`）。
+本番では出さない。
 
 プロンプトの組み立てと通知の振り分けは、単体で確認できる。
 
@@ -284,6 +417,13 @@ node scripts/sink.mjs    # 通知の受け取り先。別ターミナルで起�
 
 ```bash
 npx tsx scripts/check-notify.mts
+```
+
+クライアント画面のログイン・権限・履歴・ロールバックはダミーKVで確認できる。
+
+```bash
+KV_REST_API_URL=http://localhost:7788 KV_REST_API_TOKEN=dummy \
+CLIENT_AUTH_SECRET=test-secret npx tsx scripts/check-client.mts
 ```
 
 ---
@@ -313,6 +453,7 @@ npx tsx scripts/check-notify.mts
 | `NEXT_PUBLIC_SITE_URL` | このアプリ自身のURL（埋め込みタグ・返信リンクの基点） |
 | `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | 訪問者への通知メール。差出人の表示名はテナント設定から |
 | `CRON_SECRET` | 知識同期・日次ダイジェストの認証 |
+| `CLIENT_AUTH_SECRET` | クライアント画面のログイン署名鍵。**未設定なら `/client` は閉じる** |
 | `DEFAULT_TENANT_SLUG` | 既定テナント（未設定なら `zest`） |
 | `SLACK_WEBHOOK_URL` ほか | 自社のテナントレコードを作るまでの後方互換 |
 
@@ -325,3 +466,8 @@ npx tsx scripts/check-notify.mts
 - **Googleドキュメント取り込みの実地確認**：URLの解析と失敗時の扱いは確認済みだが、
   実際に共有されたドキュメントからの取得はまだ試していない（手元に対象が無いため）。
   1社目で使う前に、共有設定済みのドキュメントで1度確かめること。
+- **ログインメールの実地確認**：リンクの発行・使い捨て・期限は検証済みだが、
+  Resend経由の実際の着信はまだ試していない（テストでは開発用のログ出力を使った）。
+  1社目に渡す前に、実アドレス1件で届くことを確かめること。
+- **先方の編集をZESTが承認する流れ**：いまは「先に直してもらって、あとから通知」。
+  事故が起きたら承認を挟む形に変えられるよう、`clientCanEdit` で止められるようにしてある。
