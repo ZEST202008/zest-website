@@ -33,6 +33,16 @@ export interface KnowledgeSource {
 
 export const DEFAULT_REFRESH_DAYS = 7;
 
+/**
+ * 「訂正・補足」の取り込み元ID。
+ *
+ * 会話を見て気づいたずれを、その場で足すための1枚。会社情報（profile）を
+ * 書き換えるのではなく追記していく形にしているので、間違いが混ざっても
+ * 本文を壊さない。会話ログからの訂正導線はここに書き込む。
+ */
+export const CORRECTION_SOURCE_ID = 'text-correction';
+export const CORRECTION_SOURCE_LABEL = '訂正・補足';
+
 /** 取り込み元を1枚のテキストにまとめる。これがそのままプロンプトに入る */
 export function assembleKnowledge(sources: KnowledgeSource[]): string {
   return sources

@@ -2,7 +2,13 @@
 
 import { SlackTarget } from '../tenant/types';
 import { ChatSession } from '../kv';
-import { EscalationContext, DigestContext, formatTranscript } from './types';
+import {
+  EscalationContext,
+  DigestContext,
+  KnowledgeChangeContext,
+  formatTranscript,
+  formatChangeSummary,
+} from './types';
 
 const DIGEST_TRANSCRIPT_MAX_CHARS = 2500; // Slack sectionのtext上限(3000)に安全マージンを取る
 const DIGEST_SESSIONS_PER_MESSAGE = 15; // 1メッセージのブロック数がSlackの上限(50)を超えないように分割
@@ -128,4 +134,48 @@ export async function sendSlackDigest(target: SlackTarget, ctx: DigestContext): 
     });
     await post(target.webhookUrl, { text: `${dateKey} のAIチャットログ`, blocks });
   }
+}
+
+export async function sendSlackKnowledgeChange(
+  target: SlackTarget,
+  ctx: KnowledgeChangeContext
+): Promise<void> {
+  const { tenant, revision, consoleUrl } = ctx;
+  const who = revision.editor.kind === 'client' ? '先方' : 'ZEST';
+
+  await post(target.webhookUrl, {
+    text: `*${tenant.companyName}の情報が更新されました*`,
+    blocks: [
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: `📝 *${tenant.companyName}の情報が更新されました*\n${formatChangeSummary(ctx)}`,
+        },
+      },
+      {
+        type: 'context',
+        elements: [
+          {
+            type: 'mrkdwn',
+            text: `${who}：${revision.editor.name}　${revision.at.slice(0, 16).replace('T', ' ')}`,
+          },
+        ],
+      },
+      ...(consoleUrl
+        ? [
+            {
+              type: 'actions',
+              elements: [
+                {
+                  type: 'button',
+                  text: { type: 'plain_text', text: '内容を見る', emoji: true },
+                  url: consoleUrl,
+                },
+              ],
+            },
+          ]
+        : []),
+    ],
+  });
 }

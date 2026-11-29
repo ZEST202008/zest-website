@@ -7,6 +7,7 @@ import {
   isKvConfigured,
   checkRateLimit,
   addSessionToDailyIndex,
+  addSessionToIndex,
   getJstDateKey,
 } from '@/lib/kv';
 import { resolveTenant, isOriginAllowed } from '@/lib/tenant/resolve';
@@ -89,6 +90,8 @@ export async function POST(req: NextRequest) {
       }
 
       await addSessionToDailyIndex(tenant.slug, sessionId, getJstDateKey());
+      // 先方が画面で会話を振り返るための索引（日次ダイジェストより長く持つ）
+      await addSessionToIndex(tenant.slug, sessionId, tenant.sessionRetentionDays);
     }
 
     return NextResponse.json({ reply, escalated });

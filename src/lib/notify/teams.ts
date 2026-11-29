@@ -9,7 +9,13 @@
  */
 
 import { TeamsTarget } from '../tenant/types';
-import { EscalationContext, DigestContext, formatTranscript } from './types';
+import {
+  EscalationContext,
+  DigestContext,
+  KnowledgeChangeContext,
+  formatTranscript,
+  formatChangeSummary,
+} from './types';
 
 async function post(webhookUrl: string, payload: unknown): Promise<void> {
   const res = await fetch(webhookUrl, {
@@ -153,4 +159,33 @@ export async function sendTeamsDigest(target: TeamsTarget, ctx: DigestContext): 
     return;
   }
   await post(target.webhookUrl, adaptiveCard(title, facts, body, []));
+}
+
+export async function sendTeamsKnowledgeChange(
+  target: TeamsTarget,
+  ctx: KnowledgeChangeContext
+): Promise<void> {
+  const { tenant, revision, consoleUrl } = ctx;
+  const title = `📝 ${tenant.companyName}の情報が更新されました`;
+  const who = revision.editor.kind === 'client' ? '先方' : 'ZEST';
+  const body = formatChangeSummary(ctx);
+  const actions = consoleUrl ? [{ title: '内容を見る', url: consoleUrl }] : [];
+  const facts = [
+    { title: '編集者', value: `${who}：${revision.editor.name}` },
+    { title: '日時', value: revision.at.slice(0, 16).replace('T', ' ') },
+  ];
+
+  if (target.format === 'messagecard') {
+    await post(
+      target.webhookUrl,
+      messageCard(
+        title,
+        facts.map((f) => ({ name: f.title, value: f.value })),
+        body,
+        actions
+      )
+    );
+    return;
+  }
+  await post(target.webhookUrl, adaptiveCard(title, facts, body, actions));
 }

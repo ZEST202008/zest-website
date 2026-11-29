@@ -101,3 +101,36 @@ export async function kvRateLimit(
     return false;
   }
 }
+
+/**
+ * コマンド1つを実行して結果を受け取る。
+ *
+ * kvPipeline は「書いて終わり」の用途なので成否だけを返すが、
+ * 並び順つきの一覧（ZRANGE）のように戻り値が必要な場面があるため、
+ * pipeline の1件実行として薄く包んでいる。
+ * 失敗時は null（呼び出し側は「無かった」として扱えるようにする）。
+ */
+export async function kvCommand<T = unknown>(
+  command: (string | number)[],
+  label = 'command'
+): Promise<T | null> {
+  if (!KV_URL || !KV_TOKEN) return null;
+  try {
+    const res = await fetch(`${KV_URL}/pipeline`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify([command]),
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      console.error(`[kv] ${label} failed:`, res.status, await res.text());
+      return null;
+    }
+    const data = await res.json();
+    const first = Array.isArray(data) ? data[0] : data;
+    return (first?.result ?? null) as T | null;
+  } catch (err) {
+    console.error(`[kv] ${label} error:`, err);
+    return null;
+  }
+}

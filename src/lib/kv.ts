@@ -7,6 +7,7 @@
  *   t:{slug}:knowledge               AIに渡す知識
  *   t:{slug}:knowledge:synced_at     知識の最終同期日時
  *   t:{slug}:chatlog:{YYYY-MM-DD}    その日のセッションID一覧（TTL 2日）
+ *   t:{slug}:sessions:index          新しい順のセッションID（クライアント画面の一覧用）
  *
  * 【既存ZESTデータの扱い】
  * 以前は接頭辞なし（`session:xxx` / `ai:knowledge` / `chatlog:xxx`）だった。
@@ -15,7 +16,7 @@
  * 知識は次回の同期で新キーに入る。
  */
 
-import { kvGet, kvPipeline, kvSmembers, kvRateLimit, isKvConfigured } from './kv-rest';
+import { kvGet, kvPipeline, kvSmembers, kvRateLimit, kvCommand, isKvConfigured } from './kv-rest';
 import { DEFAULT_TENANT_SLUG } from './tenant/store';
 
 export { isKvConfigured };
@@ -57,6 +58,7 @@ const sessionKey = (slug: string, id: string) => `t:${slug}:session:${id}`;
 const knowledgeKey = (slug: string) => `t:${slug}:knowledge`;
 const knowledgeSyncedAtKey = (slug: string) => `t:${slug}:knowledge:synced_at`;
 const chatlogKey = (slug: string, dateKey: string) => `t:${slug}:chatlog:${dateKey}`;
+const sessionIndexKey = (slug: string) => `t:${slug}:sessions:index`;
 
 /** 既定テナントのみ、旧キー（接頭辞なし）も読む */
 function legacyKeys(slug: string, kind: 'session' | 'knowledge' | 'synced_at' | 'chatlog', arg = ''): string | null {
@@ -246,4 +248,55 @@ export async function getDailySessionIds(
   if (ids.length > 0) return ids;
   const legacy = legacyKeys(tenantSlug, 'chatlog', dateKey);
   return legacy ? await kvSmembers(legacy) : [];
+}
+
+// ── 会話の一覧（クライアント画面用） ──────────────────────
+
+/**
+ * 新しい順の索引にセッションを登録する。
+ *
+ * 日次ダイジェスト用の chatlog は2日で消える設計なので、
+ * 「先方が画面で会話を振り返る」用途には別の索引を持つ。
+ * セッション本体のTTLより長く持っても意味がないため、保持日数に合わせる。
+ * 件数は新しい500件までに抑える（古いものはセッション自体が消えている）。
+ */
+export async function addSessionToIndex(
+  tenantSlug: string,
+  sessionId: string,
+  retentionDays: number = DEFAULT_SESSION_RETENTION_DAYS
+): Promise<void> {
+  const key = sessionIndexKey(tenantSlug);
+  const ttlSeconds = Math.max(1, Math.round(retentionDays * 86400)) + 86400;
+  await kvPipeline(
+    [
+      ['ZADD', key, Date.now(), sessionId],
+      ['ZREMRANGEBYRANK', key, 0, -501],
+      ['EXPIRE', key, ttlSeconds],
+    ],
+    'addSessionToIndex'
+  );
+}
+
+/** 新しい順のセッションID。本体が期限切れのIDも混じるため、読む側で除く */
+export async function listRecentSessionIds(
+  tenantSlug: string,
+  limit = 50
+): Promise<string[]> {
+  if (!isKvConfigured()) return [];
+  const ids = await kvCommand<string[]>(
+    ['ZRANGE', sessionIndexKey(tenantSlug), 0, Math.max(0, limit - 1), 'REV'],
+    'listRecentSessionIds'
+  );
+  return Array.isArray(ids) ? ids : [];
+}
+
+/** 新しい順の会話。すでに期限切れのものは落とす */
+export async function listRecentSessions(
+  tenantSlug: string,
+  limit = 50
+): Promise<ChatSession[]> {
+  const ids = await listRecentSessionIds(tenantSlug, limit);
+  if (ids.length === 0) return [];
+  const sessions = await Promise.all(ids.map((id) => getSession(tenantSlug, id)));
+  return sessions.filter((s): s is ChatSession => s !== null);
 }

@@ -15,10 +15,15 @@
  * Teams・メール・任意のWebhookへ同じ出来事を流せるようにしている。
  * 新しいツールを足すときは、この型に1つ増やして送信側に変換を1つ書くだけ。
  */
-export type NotificationEvent = 'escalation' | 'digest';
+export type NotificationEvent = 'escalation' | 'digest' | 'knowledge_changed';
 
 interface NotificationBase {
-  /** この宛先に流す出来事。未指定なら担当者への引き継ぎ（escalation）のみ */
+  /**
+   * この宛先に流す出来事。未指定なら担当者への引き継ぎ（escalation）のみ。
+   *  - escalation        担当者への引き継ぎ
+   *  - digest            日次のまとめ
+   *  - knowledge_changed 会社情報・訂正メモが編集された
+   */
   events?: NotificationEvent[];
   /** 管理用のメモ（例: 「営業チームのチャンネル」） */
   label?: string;
@@ -157,6 +162,25 @@ export interface TenantConfig {
   // ── 解約・停止 ──
   /** 停止した日時（ISO）。猶予期間の起点になる */
   suspendedAt?: string;
+
+  // ── 責任分界 ──
+  /**
+   * 運用プラン。事実（会社情報・料金・商品）の更新を誰が主に担うか。
+   *  - 'managed'（既定）伴走型。ZESTが代行もでき、会話ログを定期的に見て改善提案する
+   *  - 'self'           セルフ型。先方が自分で更新し、ZESTは動作の設計と障害対応のみ
+   *
+   * これは「請求と役割の区分」であって権限ではない。どちらでも先方は編集できる
+   * （先方しか知らない事実を、先方が直せないほうが危ない）。
+   */
+  servicePlan?: 'managed' | 'self';
+  /**
+   * 先方の画面から事実を編集できるか。既定 true。
+   *
+   * false にするのは「ペンはZESTが持っていてほしい」と先方が望む場合だけ。
+   * なお AIの振る舞い（persona / scopeNote / escalationPolicy）は
+   * このフラグに関係なく常にZEST側で持つ。先方が判断できる領域ではないため。
+   */
+  clientCanEdit?: boolean;
 
   /** 契約プラン名（任意。請求・集計用のメモ） */
   plan?: string;

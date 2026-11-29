@@ -10,7 +10,7 @@
 
 import { createHmac } from 'node:crypto';
 import { WebhookTarget } from '../tenant/types';
-import { EscalationContext, DigestContext } from './types';
+import { EscalationContext, DigestContext, KnowledgeChangeContext } from './types';
 
 async function post(target: WebhookTarget, body: unknown): Promise<void> {
   const payload = JSON.stringify(body);
@@ -58,5 +58,26 @@ export async function sendWebhookDigest(
       createdAt: s.createdAt,
       messages: s.messages,
     })),
+  });
+}
+
+export async function sendWebhookKnowledgeChange(
+  target: WebhookTarget,
+  ctx: KnowledgeChangeContext
+): Promise<void> {
+  const { revision } = ctx;
+  await post(target, {
+    event: 'knowledge_changed',
+    tenant: ctx.tenant.slug,
+    occurredAt: revision.at,
+    revisionId: revision.id,
+    editor: revision.editor,
+    target: revision.target,
+    sourceId: revision.sourceId ?? null,
+    label: revision.label,
+    beforeChars: revision.before.length,
+    afterChars: revision.afterChars,
+    restoredFrom: revision.restoredFrom ?? null,
+    consoleUrl: ctx.consoleUrl,
   });
 }

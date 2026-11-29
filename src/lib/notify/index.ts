@@ -10,14 +10,20 @@
  */
 
 import { TenantConfig, NotificationTarget, NotificationEvent } from '../tenant/types';
-import { EscalationContext, DigestContext, DeliveryResult } from './types';
-import { sendSlackEscalation, sendSlackDigest } from './slack';
-import { sendTeamsEscalation, sendTeamsDigest } from './teams';
-import { sendEmailEscalation, sendEmailDigest } from './email';
-import { sendWebhookEscalation, sendWebhookDigest } from './webhook';
+import { getTenant, DEFAULT_TENANT_SLUG } from '../tenant/store';
+import {
+  EscalationContext,
+  DigestContext,
+  KnowledgeChangeContext,
+  DeliveryResult,
+} from './types';
+import { sendSlackEscalation, sendSlackDigest, sendSlackKnowledgeChange } from './slack';
+import { sendTeamsEscalation, sendTeamsDigest, sendTeamsKnowledgeChange } from './teams';
+import { sendEmailEscalation, sendEmailDigest, sendEmailKnowledgeChange } from './email';
+import { sendWebhookEscalation, sendWebhookDigest, sendWebhookKnowledgeChange } from './webhook';
 import { recordDelivery } from './status';
 
-export type { EscalationContext, DigestContext } from './types';
+export type { EscalationContext, DigestContext, KnowledgeChangeContext } from './types';
 
 /**
  * テナントの通知先を決める。
@@ -125,5 +131,58 @@ export async function notifyDigest(ctx: DigestContext): Promise<DeliveryResult[]
   );
 
   await recordDelivery(ctx.tenant.slug, 'digest', results, targets.map((t) => t.label));
+  return results;
+}
+
+/**
+ * 事実が編集されたことを知らせる。
+ *
+ * 宛先は2種類ある。
+ *  1) そのテナント自身の宛先で knowledge_changed を受ける設定のもの
+ *     （先方が自分の社内に記録を残したい場合）
+ *  2) 先方が編集したときは、ZEST側（既定テナント）の宛先にも送る
+ *     ──「先方が自分で直せる」代わりに「黙って変わらない」を担保する部分
+ *
+ * ZESTが自分で編集したときに自分へ送るのは雑音なので送らない。
+ */
+export async function notifyKnowledgeChange(
+  ctx: KnowledgeChangeContext
+): Promise<DeliveryResult[]> {
+  const own = resolveTargets(ctx.tenant).filter((t) => wants(t, 'knowledge_changed'));
+
+  let watching: NotificationTarget[] = [];
+  if (ctx.revision.editor.kind === 'client' && ctx.tenant.slug !== DEFAULT_TENANT_SLUG) {
+    const zest = await getTenant(DEFAULT_TENANT_SLUG);
+    if (zest) {
+      watching = resolveTargets(zest).filter((t) => wants(t, 'knowledge_changed'));
+    }
+  }
+
+  const targets = [...own, ...watching];
+  if (targets.length === 0) return [];
+
+  const results = await Promise.all(
+    targets.map((target) =>
+      deliver(target, () => {
+        switch (target.type) {
+          case 'slack':
+            return sendSlackKnowledgeChange(target, ctx);
+          case 'teams':
+            return sendTeamsKnowledgeChange(target, ctx);
+          case 'email':
+            return sendEmailKnowledgeChange(target, ctx);
+          case 'webhook':
+            return sendWebhookKnowledgeChange(target, ctx);
+        }
+      })
+    )
+  );
+
+  await recordDelivery(
+    ctx.tenant.slug,
+    'knowledge_changed',
+    results,
+    targets.map((t) => t.label)
+  );
   return results;
 }
