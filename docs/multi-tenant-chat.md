@@ -7,36 +7,17 @@
 
 ## 1社増やす手順
 
-```bash
-# 1) テナントを作る（返信リンクの署名鍵は自動生成される）
-node scripts/tenant.mjs create \
-  --slug acme \
-  --company "株式会社ACME" \
-  --display "ACMEサポート" \
-  --origin https://www.acme.co.jp \
-  --color "#0055aa" \
-  --header-color "#102a43" \
-  --support-email "info@acme.co.jp"
+**画面からできます。** CLIは残してありますが、本番KVの認証情報を手元に落とす必要が
+あるので、日常の運用は `/admin` から行ってください。
 
-# 2) 会社・サービス情報を入れる
-#    先に先方のサイトを読ませると下地ができる（ここが一番時間を食う作業）
-node scripts/tenant.mjs add-source --slug acme --type site --url https://www.acme.co.jp
-node scripts/tenant.mjs sync --slug acme
-#    そのうえで、要点を手で整えたものを profile に入れる
-node scripts/tenant.mjs set-profile --slug acme --file ./acme-profile.md
-
-# 3) 通知先を決める（Slack / Teams / メール / Webhook から必要なだけ）
-node scripts/tenant.mjs add-channel --slug acme --type teams \
-  --webhook "https://prod-00.japaneast.logic.azure.com/..." --label "営業チーム"
-
-# 4) 先方の担当者を登録する（この人たちが /client に入れる）
-node scripts/tenant.mjs add-member --slug acme --email tanaka@acme.co.jp --name 田中
-
-# 5) 設定の確認（足りない項目が表示される）
-node scripts/tenant.mjs show --slug acme
-```
-
-最後に出る1行を導入企業のサイトの `</body>` 直前に貼ってもらう。
+1. `/admin` → **導入先を追加する**（会社名・識別子・サイトURL）
+2. 作成後の詳細画面で、上から順に埋める
+   - **設定**：表示名・挨拶・色・アイコン・連絡先、AIの振る舞い、許可サイト
+   - **会社情報**：AIが答える土台。先に取り込み元でサイトを読ませると下地ができる
+   - **通知先**：Slack / Teams / メール / Webhook を必要なだけ
+   - **知識の取り込み元**：サイトやGoogleドキュメント。追加すると即座に1度読む
+   - **担当者**：先方のうち `/client` に入る人
+3. 画面上部の埋め込みタグを先方に渡す
 
 ```html
 <script src="https://www.zest2020.com/embed/acme/widget.js" async></script>
@@ -44,23 +25,27 @@ node scripts/tenant.mjs show --slug acme
 
 サイトがNext.jsである必要はない。iframeで読み込むので、先方のCSSやJSとぶつからない。
 
-その他のコマンド:
+### CLIから行う場合
+
+手元に `.env.local`（`vercel env pull`）が要ります。
+
+```bash
+node scripts/tenant.mjs create --slug acme --company "株式会社ACME" \
+  --display "ACMEサポート" --origin https://www.acme.co.jp
+node scripts/tenant.mjs add-member --slug acme --email tanaka@acme.co.jp --name 田中
+node scripts/tenant.mjs show --slug acme
+```
 
 | コマンド | 用途 |
 |---|---|
-| `list` | 全テナントの一覧（未設定項目の件数つき） |
-| `show --slug x` | 1社の設定と埋め込みタグを表示 |
-| `set --slug x --color ...` | 設定の変更（色・アイコン・吹き出し文言など） |
-| `channels --slug x` | 通知先の一覧と直近の到達状況 |
-| `sources --slug x` | 知識の取り込み元の一覧 |
-| `add-source` / `remove-source` | 取り込み元の追加・削除 |
-| `sync --slug x` | 取り込み元をいますぐ読み直す |
-| `add-channel` / `remove-channel` | 通知先の追加・削除 |
-| `disable --slug x` / `enable --slug x` | 停止・再開（解約時は disable） |
-| `members --slug x` | クライアント画面に入れる担当者の一覧 |
-| `add-member` / `remove-member` | 担当者の追加・削除 |
-| `disable-member` / `enable-member` | 担当者を消さずに止める・戻す |
+| `list` / `show --slug x` | 一覧・詳細 |
+| `set --slug x --color ...` | 設定の変更 |
+| `channels` / `add-channel` / `remove-channel` | 通知先 |
+| `sources` / `add-source` / `remove-source` / `sync` | 取り込み元 |
+| `members` / `add-member` / `remove-member` / `disable-member` | 担当者 |
 | `history --slug x` | 事実の編集履歴 |
+| `disable` / `enable` | 停止・再開 |
+| `purge` | 完全削除（**画面には無い**。slugの再入力が必要） |
 
 ---
 
@@ -102,12 +87,14 @@ npx tsx scripts/avatar.mts --slug acme --file ./acme-logo.png
 一覧できる画面を用意した。環境変数 `ADMIN_PASSWORD` を設定すると有効になる
 （未設定なら画面ごと閉じている）。
 
-- 一覧：稼働状態・会社情報の有無・取り込み元の失敗と更新遅れ・通知の失敗
-- 詳細：設定一式、直近の通知結果、取り込み元ごとの取得日時と失敗理由、埋め込みタグ
-- 操作：**知識を取り直す / 停止する / 再開する** の3つだけ
+- 一覧：稼働状態・会社情報の有無・取り込み元の失敗と更新遅れ・通知の失敗、**導入先の追加**
+- 詳細：**設定一式の編集**、会社情報と訂正、通知先、取り込み元、担当者、編集履歴、停止・再開
 
-設定の書き換え（色・通知先・会社情報・取り込み元の追加）と完全削除は、
-意図せず押せてしまうと影響が大きいので画面には出していない。CLIから行う。
+完全削除（purge）だけは画面に出していない。取り違えたときに戻せないため、
+CLIで slug の再入力を求める形のままにしている。
+
+自社（既定テナント）はレコードを持たず環境変数で動いているが、一覧には必ず出す。
+そうしないと導入先を1社作った瞬間に、索引に載っていない自社が一覧から消える。
 
 ログインは共通パスワード1つ。パスワードそのものはCookieに置かず、
 有効期限つき（12時間）の署名をHttpOnly Cookieに入れる。
@@ -129,6 +116,7 @@ npx tsx scripts/avatar.mts --slug acme --file ./acme-logo.png
 3. **AIが見ている情報** — 会社情報・訂正・補足の編集、取り込み元の状態
 4. **いまAIに渡している内容** — 組み上がった事実をそのまま表示（動作のプロンプトは出さない）
 5. **編集の記録** — 誰がいつ何を変えたか。1クリックで戻せる
+6. **設定** — 表示名・見た目・通知先・取り込み元・ログインできる人
 
 会話から訂正を足せることがこの画面の中心。Googleドキュメントでは
 「どの回答が間違っていたか」という文脈とセットで直すことができない。
@@ -158,13 +146,41 @@ node scripts/tenant.mjs disable-member --slug acme --email tanaka@acme.co.jp
 node scripts/tenant.mjs remove-member --slug acme --email tanaka@acme.co.jp
 ```
 
-### 編集できるかの判定
+### 誰が何を変えられるか
 
-| 条件 | 結果 |
+**判断は `src/lib/tenant/fields.ts` の1か所にある。** 画面が2つあるので、
+それぞれに権限を書くと必ず食い違う。画面もAPIもこの表から組み立てている。
+
+| 項目 | ZEST | 先方 | 理由 |
+|---|:--:|:--:|---|
+| 会社名 | ✓ | | 契約の名義 |
+| 表示名・挨拶 | ✓ | ✓ | |
+| 色・ヘッダー色・アイコン・吹き出し・配色 | ✓ | ✓ | 先方のブランド |
+| サイトURL・問い合わせ先・差出人名・メール表記 | ✓ | ✓ | 先方の持ち物 |
+| 口調・対応しないこと・引き継ぐ条件 | ✓ | | **AIの振る舞い＝ZESTの責任** |
+| 許可サイト | ✓ | | セキュリティ |
+| 運用プラン・編集可否・保持日数・プラン名 | ✓ | | 契約条件 |
+| 通知先 | ✓ | ✓ | 自社のどこへ届けるかは先方が決める |
+| 取り込み元 | ✓ | ✓※ | AIの答えが変わるので事実と同じ扱い |
+| 担当者 | ✓ | ✓† | 自社の誰に見せるかは先方が決める |
+| 会社情報・訂正 | ✓ | ✓※ | 事実＝先方の責任 |
+| 停止・再開・完全削除 | ✓ | | |
+
+※ `clientCanEdit: false` のテナントでは不可　† 管理者（admin）の権限を持つ人のみ
+
+権限の無い項目が送られてきたら、黙って無視せずエラーを返す。
+画面の不具合や改ざんを、気づかないまま通さないため。
+
+**担当者の権限は3段階。**
+
+| | できること |
 |---|---|
-| `role: viewer` | 閲覧のみ（画面は開ける） |
-| `clientCanEdit: false` | 編集不可。「ペンはZESTが持つ」運用の先方だけに使う |
-| それ以外 | 編集できる（既定） |
+| `admin` | 編集に加えて、担当者の追加・削除 |
+| `editor` | 会社情報・訂正・見た目・通知先・取り込み元の変更 |
+| `viewer` | 会話ログと現状の閲覧のみ |
+
+先方の管理者が最後の1人になったとき、自分を外すことはできない
+（先方の画面だけで詰むのを避けるため。ZEST側からは外せる）。
 
 ```bash
 node scripts/tenant.mjs set --slug acme --service-plan self --client-edit on
@@ -423,6 +439,12 @@ node scripts/sink.mjs    # 通知の受け取り先。別ターミナルで起�
 
 ```bash
 npx tsx scripts/check-notify.mts
+```
+
+項目ごとの権限（どちらの画面で何を触れるか）はKV不要で確認できる。
+
+```bash
+npx tsx scripts/check-fields.mts
 ```
 
 クライアント画面のログイン・権限・履歴・ロールバックはダミーKVで確認できる。

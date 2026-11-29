@@ -59,6 +59,18 @@ export function TopBar({
           <Link href={`/client/${slug}`} className="ml-3 text-slate-500 no-underline hover:underline">
             ホーム
           </Link>
+          <Link
+            href={`/client/${slug}/knowledge`}
+            className="ml-3 text-slate-500 no-underline hover:underline"
+          >
+            情報
+          </Link>
+          <Link
+            href={`/client/${slug}/settings`}
+            className="ml-3 text-slate-500 no-underline hover:underline"
+          >
+            設定
+          </Link>
         </p>
       </div>
     </div>

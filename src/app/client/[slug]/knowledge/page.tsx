@@ -9,8 +9,8 @@ import {
   CORRECTION_SOURCE_LABEL,
 } from '@/lib/knowledge/types';
 import { Shell, Card, TopBar, PlainText } from '../../shell';
-import Editor from './Editor';
-import History from './History';
+import FactEditor from '@/components/console/FactEditor';
+import History from '@/components/console/History';
 
 /**
  * 知識の編集画面。
@@ -62,7 +62,8 @@ export default async function KnowledgePage({ params }: { params: Promise<{ slug
       )}
 
       <Card title="会社情報">
-        <Editor
+        <FactEditor
+          endpoint="/api/client/knowledge"
           slug={slug}
           action="profile"
           initial={tenant.profile ?? ''}
@@ -74,7 +75,8 @@ export default async function KnowledgePage({ params }: { params: Promise<{ slug
       </Card>
 
       <Card title={CORRECTION_SOURCE_LABEL}>
-        <Editor
+        <FactEditor
+          endpoint="/api/client/knowledge"
           slug={slug}
           action="corrections"
           initial={corrections}
@@ -121,7 +123,7 @@ export default async function KnowledgePage({ params }: { params: Promise<{ slug
       </Card>
 
       <Card title="編集の記録">
-        <History slug={slug} revisions={revisions} canEdit={canEdit} />
+        <History endpoint="/api/client/knowledge" slug={slug} revisions={revisions} canEdit={canEdit} />
       </Card>
     </Shell>
   );

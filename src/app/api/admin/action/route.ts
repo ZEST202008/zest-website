@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isLoggedIn } from '@/lib/admin/auth';
-import { getTenant, saveTenant } from '@/lib/tenant/store';
-import { syncTenantKnowledge } from '@/lib/knowledge/sync';
+import { getTenant } from '@/lib/tenant/store';
+import { runManageAction, createTenant } from '@/lib/tenant/manage';
 
 /**
  * 管理コンソールからの操作。
  *
- * 設定の書き換え（色・通知先・プロフィール）はCLIに任せ、ここでは
- * 「日々の運用で押したくなるもの」だけに絞っている。取り違えると影響が
- * 大きい操作を画面から減らすため。完全削除（purge）も画面には出さない。
+ * 判断は lib/tenant/manage に寄せ、ここは「ログイン済みか」と
+ * 「どのテナントか」だけを見る。クライアント画面側と同じ経路を通るので、
+ * 片方だけ直して食い違うことがない。
+ *
+ * 完全削除（purge）だけは画面に出していない。取り違えたときに
+ * 取り返しがつかないため、CLIで slug の再入力を求める形のままにしている。
  */
 export const maxDuration = 300;
 
@@ -17,30 +20,36 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { action, slug } = await req.json();
-  const tenant = await getTenant(String(slug ?? ''));
+  const body = await req.json().catch(() => ({}));
+  const action = String(body.action ?? '');
+
+  // 新規作成だけはテナントがまだ無い
+  if (action === 'tenant.create') {
+    const result = await createTenant(body);
+    return result.ok
+      ? NextResponse.json({ ok: true, message: result.message, ...(result.data as object) })
+      : NextResponse.json({ error: result.error }, { status: result.status });
+  }
+
+  const tenant = await getTenant(String(body.slug ?? ''));
   if (!tenant) {
     return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
   }
 
-  switch (action) {
-    case 'sync': {
-      const results = await syncTenantKnowledge(tenant, { force: true });
-      return NextResponse.json({ ok: true, results });
-    }
-    case 'suspend': {
-      tenant.isActive = false;
-      tenant.suspendedAt = tenant.suspendedAt ?? new Date().toISOString();
-      await saveTenant(tenant);
-      return NextResponse.json({ ok: true });
-    }
-    case 'resume': {
-      tenant.isActive = true;
-      delete tenant.suspendedAt;
-      await saveTenant(tenant);
-      return NextResponse.json({ ok: true });
-    }
-    default:
-      return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+  // 旧い画面からの呼び出し（action: 'sync'）も受ける
+  const normalized = action === 'sync' ? 'source.sync' : action;
+
+  const result = await runManageAction(normalized, body, {
+    tenant,
+    scope: 'zest',
+    canManageMembers: true,
+  });
+
+  if (!result.ok) {
+    return NextResponse.json(
+      { error: result.error, ...(result.errors ? { errors: result.errors } : {}) },
+      { status: result.status }
+    );
   }
+  return NextResponse.json({ ok: true, message: result.message, results: result.data });
 }
