@@ -62,12 +62,26 @@ function builtinDefaultTenant(): TenantConfig {
   };
 }
 
+export interface GetTenantOptions {
+  /**
+   * キャッシュを使わずKVから読み直す。
+   *
+   * middleware と通常のリクエスト処理は別の実行環境で動くため、
+   * 片方で設定を書き換えてももう片方のメモリキャッシュには伝わらない。
+   * 停止がすぐ効かないと困る場所（埋め込みの入口）ではこれを使う。
+   */
+  fresh?: boolean;
+}
+
 /** テナント設定を取得する。存在しない場合は null（既定テナントのみ環境変数で補う） */
-export async function getTenant(slug: string): Promise<TenantConfig | null> {
+export async function getTenant(
+  slug: string,
+  options: GetTenantOptions = {}
+): Promise<TenantConfig | null> {
   if (!isValidSlug(slug)) return null;
 
   const cached = cache.get(slug);
-  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
+  if (!options.fresh && cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
 
   let value: TenantConfig | null = null;
   if (isKvConfigured()) {
@@ -93,8 +107,11 @@ export async function getTenant(slug: string): Promise<TenantConfig | null> {
 }
 
 /** 稼働中のテナントのみ返す（停止中は null） */
-export async function getActiveTenant(slug: string): Promise<TenantConfig | null> {
-  const tenant = await getTenant(slug);
+export async function getActiveTenant(
+  slug: string,
+  options: GetTenantOptions = {}
+): Promise<TenantConfig | null> {
+  const tenant = await getTenant(slug, options);
   if (!tenant || !tenant.isActive) return null;
   return tenant;
 }

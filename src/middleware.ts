@@ -9,6 +9,12 @@
  * 許可するのは「自社ドメイン＋テナントの allowedOrigins」だけ。
  * 許可リストが未設定のテナントは自社ドメインでしか開けない（動作確認用）。
  * 設定漏れのまま他社サイトで動くより、動かないほうが事故が小さい。
+ *
+ * あわせて、停止中・存在しないテナントの埋め込みページをここで止める。
+ * ページ側の notFound() だけに任せると、描画が始まったあとに判定されるため
+ * 200で中身が返ることがある（実際にそうなっていた）。
+ * ローダー（widget.js）は、設置先のコンソールに理由を出したいので
+ * ルート側の応答をそのまま通す。
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -26,7 +32,13 @@ export async function middleware(req: NextRequest) {
   const slug = req.nextUrl.pathname.split('/')[2] ?? '';
   if (!isValidSlug(slug)) return res;
 
-  const tenant = await getTenant(slug);
+  // 停止の反映を遅らせたくないので、ここではキャッシュを使わない
+  const tenant = await getTenant(slug, { fresh: true });
+
+  const isLoader = req.nextUrl.pathname.endsWith('/widget.js');
+  if (!isLoader && (!tenant || !tenant.isActive)) {
+    return new NextResponse(null, { status: 404 });
+  }
 
   const appOrigin = (() => {
     try {

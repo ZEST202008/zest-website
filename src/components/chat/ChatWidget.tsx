@@ -46,7 +46,62 @@ export interface ChatWidgetProps {
   embedded?: boolean;
   /** ブラウザに会話を残しておく日数。サーバー側の保持期間に合わせる */
   historyMaxAgeDays?: number;
+  /**
+   * 配色。'auto' は閲覧者の端末設定（prefers-color-scheme）に従う。
+   * 既定は 'light'（これまでの見た目）。
+   */
+  colorScheme?: 'light' | 'dark' | 'auto';
 }
+
+/**
+ * 明暗2つの配色。
+ * ヘッダーとアクセントはテナント設定の色をそのまま使うので、ここには入れない。
+ */
+interface Theme {
+  surface: string;
+  surfaceBorder: string;
+  textPrimary: string;
+  textMuted: string;
+  botBubble: string;
+  botBubbleText: string;
+  inputBg: string;
+  inputBorder: string;
+  noticeBg: string;
+  noticeBorder: string;
+  noticeText: string;
+  tooltipText: string;
+}
+
+const THEMES: Record<'light' | 'dark', Theme> = {
+  light: {
+    surface: '#ffffff',
+    surfaceBorder: '#e2e8f0',
+    textPrimary: '#1e293b',
+    textMuted: '#94a3b8',
+    botBubble: '#f1f5f9',
+    botBubbleText: '#1e293b',
+    inputBg: '#ffffff',
+    inputBorder: '#cbd5e1',
+    noticeBg: '#fffbeb',
+    noticeBorder: '#fde68a',
+    noticeText: '#64748b',
+    tooltipText: '#334155',
+  },
+  dark: {
+    surface: '#1b2430',
+    surfaceBorder: '#334155',
+    textPrimary: '#e9eef5',
+    textMuted: '#8ea0b5',
+    botBubble: '#273445',
+    botBubbleText: '#e9eef5',
+    inputBg: '#111a24',
+    inputBorder: '#3b4a5e',
+    noticeBg: '#2b2616',
+    noticeBorder: '#56451a',
+    noticeText: '#c2b48a',
+    tooltipText: '#e9eef5',
+  },
+};
 
 const DEFAULTS = {
   tenant: process.env.NEXT_PUBLIC_DEFAULT_TENANT ?? 'zest',
@@ -58,6 +113,7 @@ const DEFAULTS = {
   bubbleTitle: 'お気軽にお問い合わせください',
   bubbleSubtitle: 'AIが24時間対応します',
   launcherStyle: 'character' as const,
+  colorScheme: 'light' as const,
 };
 
 // ────────────────────────────────────────────────────────────────
@@ -224,11 +280,13 @@ function MessageBubble({
   accentColor,
   headerColor,
   avatarUrl,
+  theme,
 }: {
   message: Message;
   accentColor: string;
   headerColor: string;
   avatarUrl?: string;
+  theme: Theme;
 }) {
   const isUser = message.role === 'user';
   const isStaff = message.role === 'staff';
@@ -250,10 +308,12 @@ function MessageBubble({
     <div className="flex flex-row gap-2 items-end">
       <AssistantAvatarSmall avatarUrl={avatarUrl} accentColor={accentColor} />
       <div
-        className={`max-w-[80%] rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-7 whitespace-pre-wrap break-words ${
-          isStaff ? 'text-white' : 'bg-slate-100 text-slate-800'
-        }`}
-        style={isStaff ? { backgroundColor: headerColor } : {}}
+        className="max-w-[80%] rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-7 whitespace-pre-wrap break-words"
+        style={
+          isStaff
+            ? { backgroundColor: headerColor, color: '#ffffff' }
+            : { backgroundColor: theme.botBubble, color: theme.botBubbleText }
+        }
       >
         {isStaff && <p className="text-xs font-bold mb-1" style={{ color: accentColor }}>担当者</p>}
         {message.content}
@@ -265,16 +325,31 @@ function MessageBubble({
 // ────────────────────────────────────────────────────────────────
 // Typing indicator
 // ────────────────────────────────────────────────────────────────
-function TypingIndicator({ avatarUrl, accentColor }: { avatarUrl?: string; accentColor: string }) {
+function TypingIndicator({
+  avatarUrl,
+  accentColor,
+  theme,
+}: {
+  avatarUrl?: string;
+  accentColor: string;
+  theme: Theme;
+}) {
   return (
     <div className="flex flex-row gap-2 items-end">
       <AssistantAvatarSmall avatarUrl={avatarUrl} accentColor={accentColor} />
-      <div className="bg-slate-100 rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1 items-center">
+      <div
+        className="rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1 items-center"
+        style={{ backgroundColor: theme.botBubble }}
+      >
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block"
-            style={{ animation: 'chat-bounce 1.2s ease-in-out infinite', animationDelay: `${i * 0.2}s` }}
+            className="w-1.5 h-1.5 rounded-full inline-block"
+            style={{
+              backgroundColor: theme.textMuted,
+              animation: 'chat-bounce 1.2s ease-in-out infinite',
+              animationDelay: `${i * 0.2}s`,
+            }}
           />
         ))}
       </div>
@@ -299,10 +374,26 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
   const embedded = props.embedded ?? false;
   const storageKey = storageKeyFor(tenant);
   const historyMaxAgeDays = props.historyMaxAgeDays ?? DEFAULT_HISTORY_MAX_AGE_DAYS;
+  const colorScheme = props.colorScheme ?? DEFAULTS.colorScheme;
   const initialMessage: Message = {
     role: 'assistant',
     content: props.greeting ?? DEFAULTS.greeting,
   };
+
+  // 'auto' のときだけ端末設定を見る。サーバー描画では判定できないので light から入り、
+  // 表示後に切り替える（閲覧者には一瞬で、ちらつきは実質見えない）
+  const [prefersDark, setPrefersDark] = useState(false);
+  useEffect(() => {
+    if (colorScheme !== 'auto' || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    setPrefersDark(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [colorScheme]);
+
+  const theme: Theme =
+    colorScheme === 'dark' || (colorScheme === 'auto' && prefersDark) ? THEMES.dark : THEMES.light;
 
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => {
@@ -557,8 +648,14 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
       {open && (
         <div
           className="chat-panel-enter fixed z-50 w-[360px] max-w-[calc(100vw-2.5rem)]
-                     bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200"
-          style={{ bottom: '20px', right: '20px', height: '520px' }}
+                     rounded-2xl shadow-2xl flex flex-col overflow-hidden border"
+          style={{
+            bottom: '20px',
+            right: '20px',
+            height: '520px',
+            backgroundColor: theme.surface,
+            borderColor: theme.surfaceBorder,
+          }}
         >
           {/* Header */}
           <div className="flex items-center gap-3 px-4 py-3 text-white flex-shrink-0" style={{ backgroundColor: headerColor }}>
@@ -594,12 +691,22 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
                 accentColor={accentColor}
                 headerColor={headerColor}
                 avatarUrl={avatarUrl}
+                theme={theme}
               />
             ))}
-            {loading && <TypingIndicator avatarUrl={avatarUrl} accentColor={accentColor} />}
+            {loading && (
+              <TypingIndicator avatarUrl={avatarUrl} accentColor={accentColor} theme={theme} />
+            )}
             {error && <p className="text-xs text-red-500 text-center px-2">{error}</p>}
             {escalated && (
-              <p className="text-xs text-slate-500 text-center bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              <p
+                className="text-xs text-center border rounded-xl px-3 py-2"
+                style={{
+                  color: theme.noticeText,
+                  backgroundColor: theme.noticeBg,
+                  borderColor: theme.noticeBorder,
+                }}
+              >
                 担当者からの返信をお待ちください
               </p>
             )}
@@ -607,7 +714,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
           </div>
 
           {/* Input */}
-          <div className="flex-shrink-0 border-t border-slate-200 px-3 py-3">
+          <div className="flex-shrink-0 border-t px-3 py-3" style={{ borderColor: theme.surfaceBorder }}>
             <div className="flex items-end gap-2">
               <textarea
                 ref={inputRef}
@@ -617,10 +724,16 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
                 placeholder={escalated ? '担当者へメッセージを送る…' : 'メッセージを入力…'}
                 disabled={loading}
                 rows={1}
-                className="flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none disabled:bg-slate-50 disabled:text-slate-400 placeholder:text-slate-400 transition-colors"
-                style={{ minHeight: '40px', maxHeight: '120px' }}
+                className="flex-1 resize-none rounded-xl border px-3 py-2.5 text-sm leading-6 outline-none transition-colors disabled:opacity-60"
+                style={{
+                  minHeight: '40px',
+                  maxHeight: '120px',
+                  backgroundColor: theme.inputBg,
+                  borderColor: theme.inputBorder,
+                  color: theme.textPrimary,
+                }}
                 onFocus={(e) => (e.target.style.borderColor = accentColor)}
-                onBlur={(e) => (e.target.style.borderColor = '')}
+                onBlur={(e) => (e.target.style.borderColor = theme.inputBorder)}
               />
               <button
                 onClick={sendMessage}
@@ -632,7 +745,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
                 <IconSend />
               </button>
             </div>
-            <p className="text-[10px] text-slate-400 text-center mt-2">
+            <p className="text-[10px] text-center mt-2" style={{ color: theme.textMuted }}>
               AIの回答は参考情報です。重要事項はお問い合わせください。
               <span className="hidden sm:inline"> ／ Enterで改行、⌘+Enter（Windowsは Ctrl+Enter）で送信</span>
             </p>
@@ -649,12 +762,17 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
           {/* 吹き出し */}
           {showBubble && (
             <div
-              className={`chat-bubble-enter relative mr-3 bg-white rounded-2xl shadow-lg border border-slate-200 px-4 py-3 whitespace-nowrap ${
+              className={`chat-bubble-enter relative mr-3 rounded-2xl shadow-lg border px-4 py-3 whitespace-nowrap ${
                 launcherStyle === 'character' && avatarUrl ? 'mb-16' : 'mb-7'
               }`}
+              style={{ backgroundColor: theme.surface, borderColor: theme.surfaceBorder }}
             >
-              <p className="text-sm font-semibold text-slate-700">{bubbleTitle}</p>
-              <p className="text-xs text-slate-400 mt-0.5">{bubbleSubtitle}</p>
+              <p className="text-sm font-semibold" style={{ color: theme.tooltipText }}>
+                {bubbleTitle}
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: theme.textMuted }}>
+                {bubbleSubtitle}
+              </p>
               {/* 三角（右向き） */}
               <span
                 className="absolute top-1/2 -translate-y-1/2"
@@ -662,7 +780,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
                   right: '-8px',
                   borderTop: '7px solid transparent',
                   borderBottom: '7px solid transparent',
-                  borderLeft: '8px solid white',
+                  borderLeft: `8px solid ${theme.surface}`,
                 }}
               />
               <span
@@ -671,7 +789,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
                   right: '-10px',
                   borderTop: '8px solid transparent',
                   borderBottom: '8px solid transparent',
-                  borderLeft: '9px solid #e2e8f0',
+                  borderLeft: `9px solid ${theme.surfaceBorder}`,
                   zIndex: -1,
                 }}
               />

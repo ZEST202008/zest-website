@@ -251,6 +251,7 @@ function printTenant(t, status = null, sources = []) {
   console.log(`  ヘッダー色      : ${t.headerColor ?? '（既定の紺）'}`);
   console.log(`  アイコン画像    : ${t.avatarUrl ?? '（なし＝アクセントカラーの丸ボタン）'}`);
   console.log(`  吹き出し        : ${t.bubbleTitle ?? '（既定）'} / ${t.bubbleSubtitle ?? '（既定）'}`);
+  console.log(`  配色            : ${t.colorScheme ?? 'light（既定）'}`);
 
   const channels = effectiveChannels(t);
   console.log(`\n通知先（${channels.length}件）:`);
@@ -298,6 +299,12 @@ function applyFields(t, args) {
   if (args.avatar) t.avatarUrl = args.avatar;
   if (args['bubble-title']) t.bubbleTitle = args['bubble-title'];
   if (args['bubble-subtitle']) t.bubbleSubtitle = args['bubble-subtitle'];
+  if (args.scheme) {
+    if (!['light', 'dark', 'auto'].includes(args.scheme)) {
+      throw new Error('--scheme は light / dark / auto のいずれかです。');
+    }
+    t.colorScheme = args.scheme;
+  }
   if (args['support-email']) t.supportEmail = args['support-email'];
   if (args['from-name']) t.emailFromName = args['from-name'];
   if (args['email-footer']) t.emailFooter = args['email-footer'];

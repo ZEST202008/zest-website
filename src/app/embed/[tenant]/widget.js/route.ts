@@ -76,7 +76,7 @@ export async function GET(
   { params }: { params: Promise<{ tenant: string }> }
 ) {
   const { tenant: slug } = await params;
-  const tenant = await getActiveTenant(slug);
+  const tenant = await getActiveTenant(slug, { fresh: true });
 
   if (!tenant) {
     // スクリプトとして読まれるため、404でもJSを返して何もしない

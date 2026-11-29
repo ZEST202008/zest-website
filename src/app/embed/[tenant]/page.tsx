@@ -46,7 +46,7 @@ export default async function EmbedPage({
 }) {
   const { tenant: slug } = await params;
   const { o: parentOrigin } = await searchParams;
-  const tenant = await getActiveTenant(slug);
+  const tenant = await getActiveTenant(slug, { fresh: true });
   if (!tenant) notFound();
 
   // ローダーが知らせてきた設置元サイトが許可リストに無い場合は出さない。
@@ -75,6 +75,7 @@ export default async function EmbedPage({
         {...(tenant.bubbleSubtitle ? { bubbleSubtitle: tenant.bubbleSubtitle } : {})}
         // 画像があればキャラクター表示、無ければアクセントカラーの丸ボタン
         launcherStyle={tenant.avatarUrl ? 'character' : 'button'}
+        {...(tenant.colorScheme ? { colorScheme: tenant.colorScheme } : {})}
         {...(tenant.sessionRetentionDays
           ? { historyMaxAgeDays: tenant.sessionRetentionDays }
           : {})}

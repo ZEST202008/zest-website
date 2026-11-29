@@ -114,6 +114,11 @@ export interface TenantConfig {
   bubbleTitle?: string;
   /** 閉じているときの吹き出し2行目 */
   bubbleSubtitle?: string;
+  /**
+   * 配色。'auto' は閲覧者の端末設定に従う。既定は 'light'。
+   * 先方のサイトがダーク基調のときに 'dark' や 'auto' を使う。
+   */
+  colorScheme?: 'light' | 'dark' | 'auto';
   /** 訪問者からの問い合わせ先として案内するメールアドレス */
   supportEmail?: string;
   /** 訪問者への通知メールの差出人名（ドメインは共通の EMAIL_FROM を使う） */

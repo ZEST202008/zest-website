@@ -63,10 +63,17 @@ export async function recordDelivery(
     failing: [],
   };
 
+  const lastByEvent = { ...previous.lastByEvent, [event]: records };
+
+  // failing は「今回の送信ぶん」ではなく、記録されている全ての出来事をまたいで集める。
+  // そうしないと、あとから成功した別の出来事（日次ダイジェストなど）に上書きされて、
+  // 失敗し続けている宛先が見えなくなる。
   const next: NotifyStatus = {
     updatedAt: at,
-    lastByEvent: { ...previous.lastByEvent, [event]: records },
-    failing: records.filter((r) => !r.ok),
+    lastByEvent,
+    failing: Object.values(lastByEvent)
+      .flat()
+      .filter((r) => !r.ok),
   };
 
   await kvPipeline([['SET', statusKey(slug), JSON.stringify(next)]], 'recordDelivery');
