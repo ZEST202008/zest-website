@@ -1,100 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Client } from '@notionhq/client';
-import { getKnowledgeSyncedAt, saveKnowledge } from '@/lib/kv';
-
-// notion-to-md を使わず Client を直接生成（バンドル問題を回避）
-const notion = new Client({ auth: process.env.NOTION_API_KEY });
+import { listTenantSlugs, getTenant } from '@/lib/tenant/store';
+import { syncTenantKnowledge } from '@/lib/knowledge/sync';
 
 /**
- * Notion → KV 知識同期エンドポイント
+ * 知識の同期エンドポイント（Vercel Cron から1日1回）。
  *
- * Vercel Cron から1日1回呼び出される。
- * Notion の最終編集時刻を確認し、前回同期より新しいページがある場合のみ
- * 知識テキストを再構築して KV に保存する（無駄な書き込みを防止）。
+ * テナントごとに取り込み元（サイト・Googleドキュメント・Notion）を見て、
+ * 更新間隔を過ぎたものだけ取り直す。1社・1取り込み元の失敗で全体を止めない。
  *
  * 認証: Authorization: Bearer CRON_SECRET
+ * 任意: ?tenant=slug で1社だけ、?source=id で1つだけ、?force=1 で間隔を無視して取り直す
+ *
+ * クロールは相手サーバーへの外部アクセスを伴うため、実行時間を長めに取る。
  */
+export const maxDuration = 300;
+
 export async function GET(req: NextRequest) {
-  // 認証チェック（CRON_SECRET は必須。未設定の場合は設定エラーとして拒否）
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     console.error('[sync-knowledge] CRON_SECRET is not configured');
     return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 });
   }
-  const authHeader = req.headers.get('authorization');
-  if (authHeader !== `Bearer ${cronSecret}`) {
+  if (req.headers.get('authorization') !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  try {
-    const blogDbId = process.env.NOTION_BLOG_DB_ID;
+  const { searchParams } = new URL(req.url);
+  const only = searchParams.get('tenant');
+  const force = searchParams.get('force') === '1';
+  const onlyId = searchParams.get('source') ?? undefined;
 
-    if (!blogDbId) {
-      return NextResponse.json(
-        { error: 'NOTION_BLOG_DB_ID is not configured' },
-        { status: 500 }
-      );
+  const slugs = only ? [only] : await listTenantSlugs();
+  const results: Record<string, unknown>[] = [];
+
+  for (const slug of slugs) {
+    const tenant = await getTenant(slug);
+    if (!tenant) {
+      results.push({ tenant: slug, error: 'Tenant not found' });
+      continue;
     }
-
-    // ── 1. 最終編集時刻を取得（変更検知）────────────────────────────
-    const latestRes = await notion.databases.query({
-      database_id: blogDbId,
-      filter: { property: 'Status', select: { equals: 'Published' } },
-      sorts: [{ timestamp: 'last_edited_time', direction: 'descending' }],
-      page_size: 1,
-    });
-
-    const latestEditTime =
-      (latestRes.results[0] as any)?.last_edited_time ?? new Date().toISOString();
-
-    // 前回の同期時刻と比較
-    const lastSyncedAt = await getKnowledgeSyncedAt();
-    if (lastSyncedAt && lastSyncedAt >= latestEditTime) {
-      return NextResponse.json({
-        synced: false,
-        reason: 'No changes detected',
-        lastSyncedAt,
-        latestEditTime,
+    try {
+      const sources = await syncTenantKnowledge(tenant, {
+        force,
+        ...(onlyId ? { onlyId } : {}),
       });
+      results.push({ tenant: slug, sources });
+    } catch (err) {
+      console.error(`[sync-knowledge] ${slug} failed:`, err);
+      results.push({ tenant: slug, error: 'Sync failed' });
     }
-
-    // ── 2. 全ブログ記事を取得────────────────────────────────────────
-    const allBlogRes = await notion.databases.query({
-      database_id: blogDbId,
-      filter: { property: 'Status', select: { equals: 'Published' } },
-      sorts: [{ property: 'Date', direction: 'descending' }],
-    });
-
-    // ── 3. 知識テキストを構築────────────────────────────────────────
-    const lines: string[] = ['### 最新ブログ記事'];
-
-    for (const page of allBlogRes.results) {
-      const p = page as any;
-      const title = p.properties?.Title?.title?.[0]?.plain_text ?? '';
-      const excerpt = p.properties?.Excerpt?.rich_text?.[0]?.plain_text ?? '';
-      const date = p.properties?.Date?.date?.start ?? '';
-      const category = p.properties?.Category?.select?.name ?? '';
-      if (title) {
-        lines.push(`- 【${date}】${title}（カテゴリ: ${category}）`);
-        if (excerpt) lines.push(`  概要: ${excerpt}`);
-      }
-    }
-
-    const knowledge = lines.join('\n');
-
-    // ── 4. KVに保存────────────────────────────────────────────────
-    await saveKnowledge(knowledge, latestEditTime);
-
-    return NextResponse.json({
-      synced: true,
-      latestEditTime,
-      blogCount: allBlogRes.results.length,
-    });
-  } catch (err) {
-    console.error('sync-knowledge error:', err);
-    return NextResponse.json(
-      { error: 'Sync failed' },
-      { status: 500 }
-    );
   }
+
+  const updated = results.reduce(
+    (n, r) =>
+      n + ((r.sources as { status: string }[] | undefined)?.filter((s) => s.status === 'updated').length ?? 0),
+    0
+  );
+
+  return NextResponse.json({ updatedSourceCount: updated, results });
 }
