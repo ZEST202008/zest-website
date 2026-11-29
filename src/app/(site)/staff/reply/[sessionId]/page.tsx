@@ -22,6 +22,8 @@ export default function StaffReplyPage() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [conversation, setConversation] = useState<ChatEntry[]>([]);
+  // リンクの有効期限切れ。権限が無いのとは別に扱い、案内を変える
+  const [expired, setExpired] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastPollRef = useRef<string | null>(null);
@@ -36,6 +38,10 @@ export default function StaffReplyPage() {
           { cache: 'no-store' }
         );
         const data = await res.json();
+        if (res.status === 410 || data.expired) {
+          setExpired(true);
+          return;
+        }
 
         const staffEntries: ChatEntry[] = (data.messages ?? []).map(
           (m: { content: string; sentAt: string }) => ({
@@ -89,6 +95,10 @@ export default function StaffReplyPage() {
         }),
       });
       const data = await res.json();
+      if (res.status === 410 || data.expired) {
+        setExpired(true);
+        throw new Error(data.error ?? 'この返信リンクは有効期限が切れています。');
+      }
       if (!res.ok) throw new Error(data.error ?? 'エラーが発生しました');
 
       setSent(true);
@@ -116,6 +126,24 @@ export default function StaffReplyPage() {
       hour: '2-digit',
       minute: '2-digit',
     });
+
+  // 期限切れのときは会話を見せず、やることだけを伝える
+  if (expired) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 w-full max-w-md p-8 text-center">
+          <p className="text-base font-bold text-slate-800 mb-3">
+            この返信リンクは有効期限が切れています
+          </p>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            セキュリティのため、返信リンクには期限があります。
+            <br />
+            同じ問い合わせへの返信は、通知に届いた新しいリンクから開いてください。
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">

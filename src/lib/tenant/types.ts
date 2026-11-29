@@ -140,6 +140,19 @@ export interface TenantConfig {
   /** スタッフ返信リンクの署名に使う秘密鍵。テナントごとに異なる */
   replySecret: string;
 
+  // ── 期間の設定 ──
+  /**
+   * 会話（セッション）の保持日数。既定7日。
+   * 契約で保持期間を決めている場合はここに入れる。短くすると早く消える。
+   */
+  sessionRetentionDays?: number;
+  /** 担当者返信リンクの有効日数。既定は保持日数に合わせる */
+  replyLinkTtlDays?: number;
+
+  // ── 解約・停止 ──
+  /** 停止した日時（ISO）。猶予期間の起点になる */
+  suspendedAt?: string;
+
   /** 契約プラン名（任意。請求・集計用のメモ） */
   plan?: string;
   createdAt: string;

@@ -44,6 +44,8 @@ export interface ChatWidgetProps {
   launcherStyle?: 'character' | 'button';
   /** 埋め込み（iframe）で動かす場合 true。開閉を親ページへ通知する */
   embedded?: boolean;
+  /** ブラウザに会話を残しておく日数。サーバー側の保持期間に合わせる */
+  historyMaxAgeDays?: number;
 }
 
 const DEFAULTS = {
@@ -104,7 +106,7 @@ function getSessionIdFromUrl(): string | null {
 // ────────────────────────────────────────────────────────────────
 // 会話履歴のローカル保存（ブラウザを閉じて再訪問しても続きから話せるように）
 // ────────────────────────────────────────────────────────────────
-const STORAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // KVのセッションTTL（7日）に合わせる
+const DEFAULT_HISTORY_MAX_AGE_DAYS = 7; // サーバー側のセッションTTLの既定値に合わせる
 
 /**
  * 会話履歴の保存キー。テナントごとに分ける。
@@ -120,14 +122,14 @@ interface StoredSession {
   updatedAt: number;
 }
 
-function loadStoredSession(storageKey: string): StoredSession | null {
+function loadStoredSession(storageKey: string, maxAgeDays: number): StoredSession | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredSession;
     if (!parsed?.sessionId || !Array.isArray(parsed.messages) || parsed.messages.length === 0) return null;
-    if (Date.now() - parsed.updatedAt > STORAGE_MAX_AGE_MS) return null;
+    if (Date.now() - parsed.updatedAt > maxAgeDays * 86400_000) return null;
     return parsed;
   } catch {
     return null;
@@ -296,6 +298,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
   const bubbleSubtitle = props.bubbleSubtitle ?? DEFAULTS.bubbleSubtitle;
   const embedded = props.embedded ?? false;
   const storageKey = storageKeyFor(tenant);
+  const historyMaxAgeDays = props.historyMaxAgeDays ?? DEFAULT_HISTORY_MAX_AGE_DAYS;
   const initialMessage: Message = {
     role: 'assistant',
     content: props.greeting ?? DEFAULTS.greeting,
@@ -304,7 +307,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => {
     if (getSessionIdFromUrl()) return [initialMessage]; // メールリンク復帰時は下のuseEffectで復元
-    return loadStoredSession(storageKey)?.messages ?? [initialMessage];
+    return loadStoredSession(storageKey, historyMaxAgeDays)?.messages ?? [initialMessage];
   });
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -315,7 +318,10 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
   const [error, setError] = useState<string | null>(null);
   const [showBubble, setShowBubble] = useState(false);
   const [sessionId] = useState(
-    () => getSessionIdFromUrl() ?? loadStoredSession(storageKey)?.sessionId ?? generateSessionId()
+    () =>
+      getSessionIdFromUrl() ??
+      loadStoredSession(storageKey, historyMaxAgeDays)?.sessionId ??
+      generateSessionId()
   );
   const [isRestoredSession] = useState(() => !!getSessionIdFromUrl());
 

@@ -32,6 +32,13 @@ export async function POST(req: NextRequest) {
   // 認可チェック（テナントもここで確定する）
   const auth = await authorizeStaff(req, sessionId, token ?? null, body.tenant);
   if (!auth.ok || !auth.tenant) {
+    // 期限切れは「権限が無い」ではなく「リンクが古い」なので区別して返す
+    if (auth.reason === 'expired') {
+      return NextResponse.json(
+        { error: 'この返信リンクは有効期限が切れています。Slackの新しい通知から開き直してください。', expired: true },
+        { status: 410 }
+      );
+    }
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const tenant = auth.tenant;
@@ -39,7 +46,12 @@ export async function POST(req: NextRequest) {
   // メッセージ追加前にセッション情報を取得（メール送信用）
   const session = await getSession(tenant.slug, sessionId);
 
-  const success = await addStaffMessage(tenant.slug, sessionId, message.trim());
+  const success = await addStaffMessage(
+    tenant.slug,
+    sessionId,
+    message.trim(),
+    tenant.sessionRetentionDays
+  );
   if (!success) {
     return NextResponse.json(
       { error: 'Session not found' },

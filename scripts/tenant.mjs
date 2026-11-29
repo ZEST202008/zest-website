@@ -17,8 +17,9 @@
  *   node scripts/tenant.mjs add-channel --slug acme --type email --to sales@acme.co.jp --events escalation,digest
  *   node scripts/tenant.mjs channels --slug acme
  *   node scripts/tenant.mjs remove-channel --slug acme --index 1
- *   node scripts/tenant.mjs disable --slug acme
- *   node scripts/tenant.mjs enable  --slug acme
+ *   node scripts/tenant.mjs suspend --slug acme          # 解約: 即停止（データは残す）
+ *   node scripts/tenant.mjs resume  --slug acme          # 再開
+ *   node scripts/tenant.mjs purge   --slug acme --confirm acme   # 完全削除
  *
  * 環境変数は .env.local から読む（KV_REST_API_URL / KV_REST_API_TOKEN）。
  */
@@ -93,6 +94,20 @@ function parseArgs(argv) {
 }
 
 const VALID_SLUG = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
+
+/**
+ * 停止から完全削除までの既定の猶予日数。
+ *
+ * 解約直後に消すと「やはり戻したい」に応えられず、復旧できない問い合わせになる。
+ * 一般的なSaaSも解約と削除を分けており（解約してもすぐには消さず、
+ * 明示的な依頼か一定期間の経過で削除する）、それに合わせている。
+ */
+const DEFAULT_GRACE_DAYS = 30;
+
+function daysSince(iso) {
+  if (!iso) return null;
+  return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+}
 
 function tenantKey(slug) {
   return `tenant:${slug}`;
@@ -238,7 +253,13 @@ async function main() {
       for (const slug of slugs.sort()) {
         const t = await getTenant(slug);
         if (!t) continue;
-        const flags = [t.isActive ? '稼働中' : '停止中', t.plan ?? '-'].join(' / ');
+        const suspended = daysSince(t.suspendedAt);
+        const state = t.isActive
+          ? '稼働中'
+          : suspended !== null
+            ? `停止中(${suspended}日経過)`
+            : '停止中';
+        const flags = [state, t.plan ?? '-'].join(' / ');
         const missing = missingItems(t).length;
         console.log(
           `${slug.padEnd(16)} ${String(t.companyName).padEnd(20)} ${flags}` +
@@ -389,12 +410,83 @@ async function main() {
     }
 
     case 'enable':
-    case 'disable': {
+    case 'resume': {
       const t = await getTenant(args.slug);
       if (!t) return console.error(`見つかりません: ${args.slug}`);
-      t.isActive = command === 'enable';
+      t.isActive = true;
+      delete t.suspendedAt;
       await putTenant(t);
-      console.log(`${args.slug} を${t.isActive ? '稼働中' : '停止中'}にしました。`);
+      console.log(`${args.slug} を稼働中にしました。`);
+      return;
+    }
+
+    case 'disable':
+    case 'suspend': {
+      const t = await getTenant(args.slug);
+      if (!t) return console.error(`見つかりません: ${args.slug}`);
+      t.isActive = false;
+      t.suspendedAt = t.suspendedAt ?? new Date().toISOString();
+      await putTenant(t);
+      console.log(`${args.slug} を停止しました（${t.suspendedAt}）。`);
+      console.log('チャットは即座に出なくなりますが、データは残ります。');
+      console.log(`完全に消す場合は猶予（既定${DEFAULT_GRACE_DAYS}日）の経過後に purge を実行してください。`);
+      return;
+    }
+
+    case 'purge': {
+      const t = await getTenant(args.slug);
+      if (!t) return console.error(`見つかりません: ${args.slug}`);
+
+      // 取り返しがつかないので、slugの再入力を必須にする
+      if (args.confirm !== args.slug) {
+        console.error('完全削除には --confirm <slug> が必要です。');
+        console.error(`  node scripts/tenant.mjs purge --slug ${args.slug} --confirm ${args.slug}`);
+        return;
+      }
+
+      const elapsed = daysSince(t.suspendedAt);
+      const grace = Number(args.grace ?? DEFAULT_GRACE_DAYS);
+      if (t.isActive && !args.force) {
+        console.error('まだ稼働中です。先に suspend で停止してください（--force で上書き可）。');
+        return;
+      }
+      if (elapsed !== null && elapsed < grace && !args.force) {
+        console.error(`停止から${elapsed}日しか経っていません（猶予${grace}日）。`);
+        console.error('先方の合意があり今すぐ消す場合は --force を付けてください。');
+        return;
+      }
+
+      // t:<slug>:* の全キーを集める（会話・知識・日次ログ・レート制限）
+      const keys = [];
+      let cursor = '0';
+      do {
+        const [{ result }] = await kv([['SCAN', cursor, 'MATCH', `t:${args.slug}:*`, 'COUNT', 500]]);
+        cursor = result?.[0] ?? '0';
+        keys.push(...(result?.[1] ?? []));
+      } while (cursor !== '0');
+
+      const commands = [];
+      if (keys.length) commands.push(['DEL', ...keys]);
+      commands.push(['DEL', tenantKey(args.slug)]);
+      commands.push(['SREM', 'tenants', args.slug]);
+      // 削除した事実だけを記録に残す（個人情報は含めない）
+      commands.push([
+        'SET',
+        `purge-log:${args.slug}`,
+        JSON.stringify({
+          slug: args.slug,
+          companyName: t.companyName,
+          suspendedAt: t.suspendedAt ?? null,
+          purgedAt: new Date().toISOString(),
+          deletedKeyCount: keys.length + 1,
+        }),
+      ]);
+      await kv(commands);
+
+      console.log(`完全に削除しました: ${args.slug}`);
+      console.log(`  削除したキー: ${keys.length + 1}件`);
+      console.log(`  記録: purge-log:${args.slug}`);
+      console.log('※ Upstashのバックアップに残っている分はこの操作では消えません。');
       return;
     }
 

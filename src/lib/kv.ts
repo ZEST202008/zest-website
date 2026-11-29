@@ -105,8 +105,18 @@ export async function getSession(
   }
 }
 
-/** セッションを作成 or 更新する（TTL: 7日） */
-export async function saveSession(session: ChatSession): Promise<void> {
+/** 会話の既定の保持日数。テナント設定で上書きできる */
+export const DEFAULT_SESSION_RETENTION_DAYS = 7;
+
+/**
+ * セッションを作成 or 更新する。
+ * 保持期間はテナントごとに変えられる（契約で保持日数を決めている場合に使う）。
+ */
+export async function saveSession(
+  session: ChatSession,
+  retentionDays: number = DEFAULT_SESSION_RETENTION_DAYS
+): Promise<void> {
+  const ttlSeconds = Math.max(1, Math.round(retentionDays * 86400));
   await kvPipeline(
     [
       [
@@ -114,7 +124,7 @@ export async function saveSession(session: ChatSession): Promise<void> {
         sessionKey(session.tenantSlug, session.sessionId),
         JSON.stringify(session),
         'EX',
-        604800,
+        ttlSeconds,
       ],
     ],
     'saveSession'
@@ -125,14 +135,15 @@ export async function saveSession(session: ChatSession): Promise<void> {
 export async function addStaffMessage(
   tenantSlug: string,
   sessionId: string,
-  content: string
+  content: string,
+  retentionDays?: number
 ): Promise<boolean> {
   const session = await getSession(tenantSlug, sessionId);
   if (!session) return false;
 
   session.staffMessages.push({ content, sentAt: new Date().toISOString() });
   session.lastActivityAt = new Date().toISOString();
-  await saveSession(session);
+  await saveSession(session, retentionDays);
   return true;
 }
 
@@ -140,14 +151,15 @@ export async function addStaffMessage(
 export async function addVisitorMessage(
   tenantSlug: string,
   sessionId: string,
-  content: string
+  content: string,
+  retentionDays?: number
 ): Promise<boolean> {
   const session = await getSession(tenantSlug, sessionId);
   if (!session) return false;
 
   session.visitorMessages.push({ content, sentAt: new Date().toISOString() });
   session.lastActivityAt = new Date().toISOString();
-  await saveSession(session);
+  await saveSession(session, retentionDays);
   return true;
 }
 

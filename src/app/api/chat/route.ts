@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
           messages: transcript,
           createdAt: now,
           lastActivityAt: now,
-        });
+        }, tenant.sessionRetentionDays);
       } else {
         existing.messages = transcript;
         existing.lastActivityAt = now;
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
             existing.contactInfo = { ...contactInfo, ...existing.contactInfo };
           }
         }
-        await saveSession(existing);
+        await saveSession(existing, tenant.sessionRetentionDays);
       }
 
       await addSessionToDailyIndex(tenant.slug, sessionId, getJstDateKey());

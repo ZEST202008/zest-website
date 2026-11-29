@@ -38,6 +38,32 @@ function runCommand(cmd) {
     }
     case 'EXPIRE':
       return 1;
+    case 'DEL': {
+      let n = 0;
+      for (const k of rest) {
+        if (store.delete(k)) n++;
+        if (sets.delete(k)) n++;
+      }
+      return n;
+    }
+    case 'SREM': {
+      const s = sets.get(rest[0]);
+      if (!s) return 0;
+      let n = 0;
+      for (const v of rest.slice(1)) if (s.delete(String(v))) n++;
+      return n;
+    }
+    case 'SCAN': {
+      // 本物のUpstashと同じ形（[カーソル, キー配列]）を返す。
+      // 件数が少ない前提なので、常に1回で全部返す（カーソルは "0"）。
+      const matchIndex = rest.findIndex((v) => String(v).toUpperCase() === 'MATCH');
+      const pattern = matchIndex >= 0 ? String(rest[matchIndex + 1]) : '*';
+      const re = new RegExp(
+        '^' + pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'
+      );
+      const keys = [...store.keys(), ...sets.keys()].filter((k) => re.test(k));
+      return ['0', keys];
+    }
     default:
       return null;
   }

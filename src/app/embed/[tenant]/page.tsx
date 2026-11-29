@@ -75,6 +75,9 @@ export default async function EmbedPage({
         {...(tenant.bubbleSubtitle ? { bubbleSubtitle: tenant.bubbleSubtitle } : {})}
         // 画像があればキャラクター表示、無ければアクセントカラーの丸ボタン
         launcherStyle={tenant.avatarUrl ? 'character' : 'button'}
+        {...(tenant.sessionRetentionDays
+          ? { historyMaxAgeDays: tenant.sessionRetentionDays }
+          : {})}
       />
     </>
   );

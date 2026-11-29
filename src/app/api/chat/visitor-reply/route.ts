@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
   // KV未設定の場合もエラーにしない（メッセージは訪問者側には表示済み）
   if (isKvConfigured()) {
-    await addVisitorMessage(tenant.slug, sessionId, message.trim());
+    await addVisitorMessage(tenant.slug, sessionId, message.trim(), tenant.sessionRetentionDays);
   }
 
   return NextResponse.json({ ok: true });

@@ -27,6 +27,9 @@ export async function GET(req: NextRequest) {
   if (role === 'staff') {
     const auth = await authorizeStaff(req, sessionId, token);
     if (!auth.ok || !auth.tenant) {
+      if (auth.reason === 'expired') {
+        return NextResponse.json({ error: 'Link expired', expired: true }, { status: 410 });
+      }
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     tenantSlug = auth.tenant.slug;

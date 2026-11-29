@@ -22,8 +22,8 @@ const LEGACY_SHARED_TOKEN = process.env.STAFF_REPLY_TOKEN;
 export interface StaffAuthResult {
   ok: boolean;
   tenant?: TenantConfig;
-  /** 認可できなかった理由（ログ用） */
-  reason?: 'tenant_not_found' | 'invalid_token';
+  /** 認可できなかった理由。expired は画面で案内を変えるために区別する */
+  reason?: 'tenant_not_found' | 'invalid_token' | 'expired';
 }
 
 export async function authorizeStaff(
@@ -39,8 +39,10 @@ export async function authorizeStaff(
   if (!token) return { ok: false, tenant, reason: 'invalid_token' };
 
   // 正式方式：セッションに紐づく署名トークン
-  if (verifyReplyToken(tenant.replySecret, tenant.slug, sessionId, token)) {
-    return { ok: true, tenant };
+  const result = verifyReplyToken(tenant.replySecret, tenant.slug, sessionId, token);
+  if (result === 'ok') return { ok: true, tenant };
+  if (result === 'expired') {
+    return { ok: false, tenant, reason: 'expired' };
   }
 
   // 移行期のみ：自社の旧共有トークン
