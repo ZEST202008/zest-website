@@ -38,11 +38,20 @@ export function resolveTargets(tenant: TenantConfig): NotificationTarget[] {
 
   const legacy: NotificationTarget[] = [];
   if (tenant.slack?.webhookUrl) {
+    // 自社（既定テナント）はKVにレコードを持たず、環境変数だけで動いている。
+    // そのままだと「導入先が情報を編集した」通知の受け口がどこにも無く、
+    // 先方に編集を開いた意味が半分消える（黙って変わる状態になる）。
+    // レコードを作るまでの間、自社だけは既存のSlackで変更も受け取る。
+    const events: NotificationEvent[] =
+      tenant.slug === DEFAULT_TENANT_SLUG
+        ? ['escalation', 'knowledge_changed']
+        : ['escalation'];
+
     legacy.push({
       type: 'slack',
       webhookUrl: tenant.slack.webhookUrl,
       ...(tenant.slack.groupId ? { groupId: tenant.slack.groupId } : {}),
-      events: ['escalation'],
+      events,
       label: '旧設定（エスカレーション）',
     });
   }

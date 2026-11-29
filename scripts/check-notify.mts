@@ -4,6 +4,7 @@
  *   npx tsx scripts/check-notify.mts
  */
 import { notifyEscalation, notifyDigest, resolveTargets } from '../src/lib/notify';
+import { DEFAULT_TENANT_SLUG } from '../src/lib/tenant/store';
 import type { TenantConfig } from '../src/lib/tenant/types';
 import type { ChatSession } from '../src/lib/kv';
 
@@ -53,11 +54,34 @@ const session: ChatSession = {
   lastActivityAt: new Date().toISOString(),
 };
 
+// 自社（既定テナント）。KVにレコードが無く環境変数だけで動いている状態を模す
+const defaultTenant: TenantConfig = {
+  ...legacyTenant,
+  slug: DEFAULT_TENANT_SLUG,
+  companyName: '株式会社ZEST',
+};
+
 async function main() {
   console.log('── 旧形式テナントの宛先解決 ──');
   for (const t of resolveTargets(legacyTenant)) {
     console.log(`  ${t.type} / ${(t.events ?? ['escalation']).join(',')} / ${t.label ?? ''}`);
   }
+
+  console.log('\n── 自社（既定テナント）の宛先解決 ──');
+  const defaults = resolveTargets(defaultTenant);
+  for (const t of defaults) {
+    console.log(`  ${t.type} / ${(t.events ?? ['escalation']).join(',')} / ${t.label ?? ''}`);
+  }
+
+  // 導入先の編集を自社が受け取れること。レコードを作るまでの経路なので、
+  // ここが落ちると「黙って変わる」状態に戻る
+  const watches = defaults.some((t) => (t.events ?? []).includes('knowledge_changed'));
+  console.log(`  ${watches ? '✓' : '✗'} 自社は knowledge_changed を受け取る`);
+
+  const clientWatches = resolveTargets(legacyTenant).some((t) =>
+    (t.events ?? []).includes('knowledge_changed')
+  );
+  console.log(`  ${!clientWatches ? '✓' : '✗'} 導入先の旧設定は巻き込まれない`);
 
   console.log('\n── エスカレーション送信 ──');
   for (const r of await notifyEscalation({
