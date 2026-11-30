@@ -10,7 +10,7 @@ import { KnowledgeSource, needsRefresh } from './types';
 import { getSources, putSources, nextSourceId } from './store';
 import { crawlSite } from './crawl';
 import { fetchGoogleDoc } from './gdoc';
-import { fetchNotionBlogSummary } from './notion-source';
+import { fetchNotionBlogKnowledge } from './notion-source';
 
 export interface SyncSourceResult {
   id: string;
@@ -44,7 +44,7 @@ async function refreshSource(source: KnowledgeSource): Promise<SyncSourceResult>
       }
       case 'notion': {
         if (!source.url) throw new Error('データベースIDが未設定です');
-        text = await fetchNotionBlogSummary(source.url);
+        text = await fetchNotionBlogKnowledge(source.url);
         break;
       }
       case 'text':
