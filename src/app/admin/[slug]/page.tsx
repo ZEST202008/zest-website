@@ -57,7 +57,8 @@ export default async function TenantDetail({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   if (!isAdminConfigured() || !(await isLoggedIn())) notFound();
 
-  const tenant = await getTenant(slug);
+  // 直後の再読み込みで自分の保存が見えるよう、キャッシュを使わず読み直す
+  const tenant = await getTenant(slug, { fresh: true });
   if (!tenant) notFound();
 
   const [status, sources, members, revisions] = await Promise.all([

@@ -49,7 +49,11 @@ export async function requireClient(slug: string): Promise<ClientContext | null>
   const email = await currentClientEmail();
   if (!email) return null;
 
-  const [tenant, member] = await Promise.all([getTenant(slug), findMember(slug, email)]);
+  // 画面を開くたび権限を引き直す。設定の変更も保存直後から見えるようにする
+  const [tenant, member] = await Promise.all([
+    getTenant(slug, { fresh: true }),
+    findMember(slug, email),
+  ]);
   if (!tenant || !member) return null;
 
   return {
