@@ -51,9 +51,11 @@ export default function SourceManager({
                 <span className="font-bold text-slate-800">{s.label}</span>
                 <span className="text-xs text-slate-400 ml-2">{s.type}</span>
                 <div className="text-xs text-slate-500 break-all">
-                  {s.syncedAt
-                    ? `${s.syncedAt.slice(0, 16).replace('T', ' ')} 取得`
-                    : 'まだ取得できていません'}
+                  {s.type === 'text'
+                    ? '手で書いたもの（取り直しはありません）'
+                    : s.syncedAt
+                      ? `${s.syncedAt.slice(0, 16).replace('T', ' ')} 取得`
+                      : 'まだ取得できていません'}
                   {s.text && ` / ${s.text.length.toLocaleString()}文字`}
                   {s.url && ` / ${s.url}`}
                 </div>
