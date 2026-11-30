@@ -31,21 +31,36 @@ export default function FactEditor({
   const router = useRouter();
   const [text, setText] = useState(initial);
   const [loaded, setLoaded] = useState(initial);
+  // 最後に保存が通った内容。「未保存」の判定はサーバーの値ではなくこれと比べる。
+  // 保存直後に router.refresh() がまだ古い本文を返すこと（テナント設定は
+  // 60秒メモリにキャッシュされ、別インスタンスには消去が伝わらない）があり、
+  // サーバーの値と比べると保存したのに「未保存の変更があります」が残る。
+  const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  const dirty = text !== saved;
+
   // 戻す操作や他の担当者の編集でサーバー側の本文が変わったら、入力欄をそれに合わせる。
   // これをしないと古い本文が残ったままになり、そのまま保存して
   // 戻したはずの内容を上書きしてしまう（戻せることが意味を失う）。
+  // ただし入力中の変更までは捨てない。書いている途中に他の人が保存したとき、
+  // 目の前の文章が消えるほうが損が大きい。
   if (loaded !== initial) {
+    // 自分の保存で変わったのか、戻す操作や他の人の編集で変わったのか
+    const external = initial !== saved;
     setLoaded(initial);
-    setText(initial);
+    setSaved(initial);
+    if (!dirty) setText(initial);
+    // 戻したあとに「保存しました」が残ると、何が起きたのか読み取れない。
+    // 自分の保存のときは消さない（消すと成功の手応えが無くなる）
+    if (external && message) setMessage('');
   }
 
-  const dirty = text !== initial;
-
   async function save() {
+    // 送信中に入力が変わることがあるので、送った内容を控えておく
+    const sent = text;
     setBusy(true);
     setMessage('');
     setError('');
@@ -53,10 +68,11 @@ export default function FactEditor({
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug, action, text }),
+        body: JSON.stringify({ slug, action, text: sent }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? '保存できませんでした');
+      setSaved(sent);
       setMessage('保存しました。AIの回答にすぐ反映されます。');
       router.refresh();
     } catch (err) {
@@ -82,7 +98,10 @@ export default function FactEditor({
       <p className="text-xs text-slate-500 mb-2 leading-relaxed">{hint}</p>
       <textarea
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (message) setMessage('');
+        }}
         rows={rows}
         aria-label={label}
         className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-relaxed outline-none focus:border-slate-500 font-sans"
