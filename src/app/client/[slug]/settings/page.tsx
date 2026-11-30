@@ -94,7 +94,8 @@ export default async function ClientSettings({
 
       <Card title="知識の取り込み元">
         <p className="text-xs text-slate-500 mb-3 leading-relaxed">
-          AIが読む元の情報です。サイトやGoogleドキュメントを指定すると、定期的に読み直します。
+          AIが参考として読む情報です。サイトやGoogleドキュメントを指定すると、定期的に読み直します。
+          事実の正本は「情報」の会社情報欄で、食い違った場合はそちらが優先されます。
         </p>
         <SourceManager endpoint={ENDPOINT} slug={slug} sources={sources} canEdit={canEdit} />
         {!canEdit && !readOnly && (

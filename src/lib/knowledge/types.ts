@@ -43,9 +43,20 @@ export const DEFAULT_REFRESH_DAYS = 7;
 export const CORRECTION_SOURCE_ID = 'text-correction';
 export const CORRECTION_SOURCE_LABEL = '訂正・補足';
 
-/** 取り込み元を1枚のテキストにまとめる。これがそのままプロンプトに入る */
+/**
+ * 取り込み元を1枚のテキストにまとめる。これがそのままプロンプトに入る。
+ *
+ * 「訂正・補足」はあとから足した言い直しなので必ず先頭に置く。
+ * プロンプト側で最優先と宣言しているため、並び順もそれに合わせておく
+ * （配列順のままだと、追加した時期によって位置が変わってしまう）。
+ */
 export function assembleKnowledge(sources: KnowledgeSource[]): string {
-  return sources
+  const ordered = [
+    ...sources.filter((s) => s.id === CORRECTION_SOURCE_ID),
+    ...sources.filter((s) => s.id !== CORRECTION_SOURCE_ID),
+  ];
+
+  return ordered
     .filter((s) => s.text && s.text.trim())
     .map((s) => {
       const when = s.syncedAt ? `（${s.syncedAt.slice(0, 10)}時点）` : '';

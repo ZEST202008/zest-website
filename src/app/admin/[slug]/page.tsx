@@ -112,7 +112,7 @@ export default async function TenantDetail({ params }: { params: Promise<{ slug:
           note={
             isSelf && !tenant.profile
               ? 'ZEST自身の会社情報はコード側（zest-profile.ts）に書かれていて、AIはそれを使って答えています。ここに入力すると、以降はこちらが優先されます。'
-              : 'AIが答えるときの土台になる文章です。'
+              : 'AIが答えるときの土台で、事実の正本。取り込み元と食い違ったらこちらが優先される。'
           }
         >
           <FactEditor
@@ -127,7 +127,10 @@ export default async function TenantDetail({ params }: { params: Promise<{ slug:
           />
         </Section>
 
-        <Section title={CORRECTION_SOURCE_LABEL} note="会社情報に入れにくい細かい訂正や補足。">
+        <Section
+          title={CORRECTION_SOURCE_LABEL}
+          note="会社情報に入れにくい細かい訂正や補足。あとからの言い直しとして、会社情報より強く効く。"
+        >
           <FactEditor
             endpoint={KNOWLEDGE_ENDPOINT}
             slug={slug}
@@ -164,7 +167,10 @@ export default async function TenantDetail({ params }: { params: Promise<{ slug:
           )}
         </Section>
 
-        <Section title="知識の取り込み元">
+        <Section
+          title="知識の取り込み元"
+          note="参考として読む情報。正本は上の会社情報で、食い違ったらそちらが優先される。"
+        >
           <SourceManager endpoint={ENDPOINT} slug={slug} sources={sources} canEdit />
         </Section>
 

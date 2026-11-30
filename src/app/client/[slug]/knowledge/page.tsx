@@ -68,7 +68,7 @@ export default async function KnowledgePage({ params }: { params: Promise<{ slug
           action="profile"
           initial={tenant.profile ?? ''}
           label="会社情報"
-          hint="AIが答えるときの土台になる文章です。サービス内容・料金・営業時間など、お客様から聞かれることをそのまま書いてください。見出しや箇条書きの形式は問いません。"
+          hint="AIが答えるときの土台で、事実の正本です。サイトやドキュメントから自動で読み取った内容と食い違った場合は、こちらが優先されます。サービス内容・料金・営業時間など、お客様から聞かれることをそのまま書いてください。見出しや箇条書きの形式は問いません。"
           canEdit={canEdit}
           rows={16}
         />
@@ -81,25 +81,27 @@ export default async function KnowledgePage({ params }: { params: Promise<{ slug
           action="corrections"
           initial={corrections}
           label={CORRECTION_SOURCE_LABEL}
-          hint="会社情報の本文には入れにくい、細かい訂正やその時々の補足を足す場所です。会話を見ていて「ここが違う」と気づいたときは、会話の画面からも足せます。"
+          hint="会社情報の本文には入れにくい、細かい訂正やその時々の補足を足す場所です。ここに書いたことは会社情報よりも強く効きます（あとからの言い直しとして扱われます）。会話を見ていて「ここが違う」と気づいたときは、会話の画面からも足せます。"
           canEdit={canEdit}
           rows={10}
         />
       </Card>
 
       {synced.length > 0 && (
-        <Card title="自動で読み込んでいるもの">
+        <Card title="自動で読み込んでいるもの（参考）">
           <ul className="space-y-2">
             {synced.map((s) => (
               <li key={s.id} className="text-sm">
                 <span className="font-bold text-slate-800">{s.label}</span>
                 <span className="ml-2 text-xs text-slate-400">
-                  {s.type === 'site' ? 'サイト' : s.type === 'gdoc' ? 'Googleドキュメント' : s.type}
+                  {s.type === 'site' ? 'サイト' : s.type === 'gdoc' ? 'Googleドキュメント' : '手で書いたもの'}
                 </span>
                 <div className="text-xs text-slate-500">
-                  {s.syncedAt
-                    ? `${s.syncedAt.slice(0, 16).replace('T', ' ')} 時点`
-                    : 'まだ読み込めていません'}
+                  {s.type === 'text'
+                    ? '手で書いたもの（読み直しはありません）'
+                    : s.syncedAt
+                      ? `${s.syncedAt.slice(0, 16).replace('T', ' ')} 時点`
+                      : 'まだ読み込めていません'}
                   {s.text && ` / ${s.text.length.toLocaleString()}文字`}
                 </div>
                 {s.lastError && (
