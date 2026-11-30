@@ -20,6 +20,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenant } from '@/lib/tenant/store';
 import { isValidSlug } from '@/lib/tenant/types';
+import { builtinOrigins } from '@/lib/app-url';
 
 export const config = {
   matcher: '/embed/:path*',
@@ -40,17 +41,9 @@ export async function middleware(req: NextRequest) {
     return new NextResponse(null, { status: 404 });
   }
 
-  const appOrigin = (() => {
-    try {
-      return new URL(process.env.NEXT_PUBLIC_SITE_URL ?? '').origin;
-    } catch {
-      return '';
-    }
-  })();
-
   const allowed = [
     "'self'",
-    ...(appOrigin ? [appOrigin] : []),
+    ...builtinOrigins(),
     ...(tenant?.allowedOrigins ?? []).flatMap((o) => {
       try {
         return [new URL(o).origin];

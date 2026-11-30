@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getActiveTenant } from '@/lib/tenant/store';
+import { APP_URL } from '@/lib/app-url';
 
 /**
  * 導入企業のサイトに貼る1行のローダースクリプト。
@@ -14,7 +15,6 @@ import { getActiveTenant } from '@/lib/tenant/store';
  * そのサイズ変更は iframe 内のウィジェットから postMessage で伝わってくる。
  */
 
-const APP_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com';
 
 function buildLoader(slug: string): string {
   return `(function () {

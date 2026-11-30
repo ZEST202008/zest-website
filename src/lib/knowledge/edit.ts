@@ -16,6 +16,7 @@ import { saveTenant } from '../tenant/store';
 import { notifyKnowledgeChange } from '../notify';
 import { Editor, Revision, recordRevision, findRevision } from './history';
 import { getSources, putSources } from './store';
+import { APP_URL } from '../app-url';
 import {
   KnowledgeSource,
   CORRECTION_SOURCE_ID,
@@ -25,9 +26,8 @@ import {
 export const PROFILE_LABEL = '会社情報';
 
 /** 変更を見にいくためのURL。先方の画面を指す */
-function consoleUrl(slug: string): string | null {
-  const base = process.env.NEXT_PUBLIC_SITE_URL;
-  return base ? `${base}/client/${slug}/knowledge` : null;
+function consoleUrl(slug: string): string {
+  return `${APP_URL}/client/${slug}/knowledge`;
 }
 
 /**

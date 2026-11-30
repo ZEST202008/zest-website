@@ -7,9 +7,7 @@
 
 import { TenantConfig } from './types';
 import { signReplyToken, DEFAULT_REPLY_LINK_TTL_DAYS } from './signing';
-
-/** このアプリ（返信ページを置いている側）のURL */
-const APP_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com';
+import { APP_URL } from '../app-url';
 
 export function buildStaffReplyUrl(tenant: TenantConfig, sessionId: string): string | null {
   if (!tenant.replySecret) return null;

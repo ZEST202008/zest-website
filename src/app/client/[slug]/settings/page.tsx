@@ -11,6 +11,7 @@ import SettingsForm from '@/components/console/SettingsForm';
 import ChannelManager from '@/components/console/ChannelManager';
 import SourceManager from '@/components/console/SourceManager';
 import MemberManager from '@/components/console/MemberManager';
+import { APP_URL } from '@/lib/app-url';
 
 /**
  * 導入先が自分で設定を変える画面。
@@ -48,7 +49,7 @@ export default async function ClientSettings({
   const values = Object.fromEntries(fields.map((f) => [f.key, currentValue(tenant, f.key)]));
   const channels = resolveTargets(tenant);
   const readOnly = member.role === 'viewer';
-  const appUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com';
+  const appUrl = APP_URL;
 
   return (
     <Shell>

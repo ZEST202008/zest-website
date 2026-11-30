@@ -3,17 +3,11 @@ import { notFound } from 'next/navigation';
 import ChatWidget from '@/components/chat/ChatWidget';
 import { getActiveTenant } from '@/lib/tenant/store';
 import { TenantConfig } from '@/lib/tenant/types';
+import { builtinOrigins } from '@/lib/app-url';
 
-/** 設置元サイトが許可されているか（自社サイトは常に許可） */
+/** 設置元サイトが許可されているか（自社サイトとプロダクト本体は常に許可） */
 function isEmbedOriginAllowed(tenant: TenantConfig, origin: string): boolean {
-  const appOrigin = (() => {
-    try {
-      return new URL(process.env.NEXT_PUBLIC_SITE_URL ?? '').origin;
-    } catch {
-      return '';
-    }
-  })();
-  if (appOrigin && origin === appOrigin) return true;
+  if (builtinOrigins().includes(origin)) return true;
   return tenant.allowedOrigins.some((allowed) => {
     try {
       return new URL(allowed).origin === origin;

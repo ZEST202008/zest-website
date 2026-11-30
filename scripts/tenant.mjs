@@ -56,7 +56,8 @@ loadEnv();
 
 const KV_URL = process.env.KV_REST_API_URL;
 const KV_TOKEN = process.env.KV_REST_API_TOKEN;
-const APP_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com';
+const APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com';
 
 if (!KV_URL || !KV_TOKEN) {
   console.error('KV_REST_API_URL / KV_REST_API_TOKEN が未設定です。`vercel env pull .env.local` を実行してください。');
