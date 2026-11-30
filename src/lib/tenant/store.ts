@@ -116,11 +116,17 @@ export async function getActiveTenant(
   return tenant;
 }
 
-/** 登録済みテナントのslug一覧 */
+/**
+ * 登録済みテナントのslug一覧。
+ *
+ * 自社（既定テナント）は必ず含める。レコードを持たず環境変数だけで
+ * 動いているため索引に入っておらず、そのままだと導入先を1社作った瞬間に
+ * 一覧から自社が消えてしまう（自社の設定を画面から開けなくなる）。
+ */
 export async function listTenantSlugs(): Promise<string[]> {
   if (!isKvConfigured()) return [DEFAULT_TENANT_SLUG];
   const slugs = await kvSmembers(TENANT_INDEX_KEY);
-  return slugs.length > 0 ? slugs.sort() : [DEFAULT_TENANT_SLUG];
+  return [...new Set([DEFAULT_TENANT_SLUG, ...slugs])].sort();
 }
 
 /** テナント設定を保存する（新規・更新の両方） */

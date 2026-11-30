@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { isLoggedIn, isAdminConfigured } from '@/lib/admin/auth';
-import { listTenantSlugs, getTenant } from '@/lib/tenant/store';
+import { listTenantSlugs, getTenant, DEFAULT_TENANT_SLUG } from '@/lib/tenant/store';
 import { getNotifyStatus } from '@/lib/notify/status';
 import { getSources } from '@/lib/knowledge/store';
 import { needsRefresh } from '@/lib/knowledge/types';
 import LoginForm from './LoginForm';
 import Actions from './Actions';
+import NewTenant from './NewTenant';
 
 /**
  * テナントの運用状況を見る画面。
@@ -116,7 +117,11 @@ export default async function AdminPage() {
               <div>
                 <dt className="text-slate-400">会社情報</dt>
                 <dd className="text-slate-800 font-bold">
-                  {tenant.profile ? `${tenant.profile.length}文字` : '未設定'}
+                  {tenant.profile
+                    ? `${tenant.profile.length}文字`
+                    : tenant.slug === DEFAULT_TENANT_SLUG
+                      ? 'コード側の既定'
+                      : '未設定'}
                 </dd>
               </div>
               <div>
@@ -147,9 +152,13 @@ export default async function AdminPage() {
         ))}
       </div>
 
+      <div className="mt-6">
+        <NewTenant />
+      </div>
+
       <p className="mt-8 text-xs text-slate-500 leading-relaxed">
-        設定の変更（色・アイコン・通知先・会社情報・取り込み元の追加）は{' '}
-        <code>scripts/tenant.mjs</code> から行います。完全削除（purge）は画面には出していません。
+        設定の変更は各社の詳細画面から行えます。完全削除（purge）だけは、取り違えたときに
+        戻せないため画面に出していません（<code>scripts/tenant.mjs</code> から行います）。
       </p>
     </Shell>
   );

@@ -156,6 +156,23 @@ export default async function ClientDashboard({
         )}
       </Card>
 
+      <Card
+        title="設定"
+        action={
+          <Link
+            href={`/client/${slug}/settings`}
+            className="text-xs font-bold text-slate-700 no-underline hover:underline"
+          >
+            開く →
+          </Link>
+        }
+      >
+        <p className="text-xs text-slate-500 leading-relaxed">
+          チャットの見た目・表示名、お問い合わせの通知先、知識の取り込み元、
+          この画面にログインできる人を変更できます。
+        </p>
+      </Card>
+
       <p className="text-xs text-slate-400 leading-relaxed">
         {tenant.servicePlan === 'self'
           ? '会社情報の更新はお客様ご自身で行っていただく契約です。AIの振る舞い（口調・担当者への引き継ぎ条件）はZESTが設計しています。'

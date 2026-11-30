@@ -19,6 +19,7 @@
  *   node scripts/tenant.mjs channels --slug acme
  *   node scripts/tenant.mjs members --slug acme
  *   node scripts/tenant.mjs add-member --slug acme --email tanaka@acme.co.jp --name 田中 --role editor
+ *     （--role は admin / editor / viewer。admin は先方側で席の管理もできる）
  *   node scripts/tenant.mjs remove-member --slug acme --email tanaka@acme.co.jp
  *   node scripts/tenant.mjs history --slug acme
  *   node scripts/tenant.mjs set --slug acme --service-plan self --client-edit on
@@ -336,8 +337,11 @@ async function putMembers(slug, members, indexUpdates = []) {
   await kv(commands);
 }
 
+/** 画面側（lib/client-auth/types.ts の ROLE_LABELS）と同じ呼び方にそろえる */
+const ROLE_LABELS = { admin: '管理者', editor: '編集可', viewer: '閲覧のみ' };
+
 function describeMember(m) {
-  const flags = [m.role === 'viewer' ? '閲覧のみ' : '編集可', m.disabled ? '無効' : null]
+  const flags = [ROLE_LABELS[m.role] ?? m.role, m.disabled ? '無効' : null]
     .filter(Boolean)
     .join('・');
   const last = m.lastLoginAt ? `最終ログイン ${m.lastLoginAt.slice(0, 16).replace('T', ' ')}` : '未ログイン';
@@ -679,8 +683,8 @@ async function main() {
         return console.error(`メールアドレスの形式が正しくありません: ${email}`);
       }
       const role = args.role ?? 'editor';
-      if (!['editor', 'viewer'].includes(role)) {
-        return console.error('--role は editor / viewer のいずれかです。');
+      if (!Object.hasOwn(ROLE_LABELS, role)) {
+        return console.error('--role は admin / editor / viewer のいずれかです。');
       }
 
       const members = await getMembers(args.slug);
@@ -699,7 +703,7 @@ async function main() {
       const slugs = [...(await getEmailIndex(email)), args.slug];
       await putMembers(args.slug, next, [{ email, slugs }]);
 
-      console.log(`${existing ? '更新' : '追加'}しました: ${email}（${role === 'viewer' ? '閲覧のみ' : '編集可'}）`);
+      console.log(`${existing ? '更新' : '追加'}しました: ${email}（${ROLE_LABELS[role]}）`);
       console.log(`${APP_URL}/client でメールアドレスを入れるとログインリンクが届きます。`);
       return;
     }

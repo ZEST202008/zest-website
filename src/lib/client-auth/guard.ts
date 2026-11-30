@@ -18,6 +18,8 @@ export interface ClientContext {
   member: Member;
   /** 事実を編集してよいか（権限＋テナント設定の両方を満たすとき） */
   canEdit: boolean;
+  /** 担当者の追加・削除をしてよいか */
+  canManageMembers: boolean;
 }
 
 /**
@@ -28,7 +30,18 @@ export interface ClientContext {
  */
 export function canEdit(tenant: TenantConfig, member: Member): boolean {
   if (tenant.clientCanEdit === false) return false;
-  return member.role === 'editor';
+  return member.role === 'editor' || member.role === 'admin';
+}
+
+/**
+ * 担当者を増やしたり外したりしてよいか。
+ *
+ * 自社の誰に見せるかは先方が決めることなので、管理者の権限を持つ人には
+ * 開いている。ZEST側の設定（clientCanEdit）はここには掛けない。
+ * あれは「事実を誰が書くか」の話で、席の管理とは別のため。
+ */
+export function canManageMembers(member: Member): boolean {
+  return member.role === 'admin';
 }
 
 /** ログイン中の担当者としてこのテナントを開けるか。開けなければ null */
@@ -39,7 +52,12 @@ export async function requireClient(slug: string): Promise<ClientContext | null>
   const [tenant, member] = await Promise.all([getTenant(slug), findMember(slug, email)]);
   if (!tenant || !member) return null;
 
-  return { tenant, member, canEdit: canEdit(tenant, member) };
+  return {
+    tenant,
+    member,
+    canEdit: canEdit(tenant, member),
+    canManageMembers: canManageMembers(member),
+  };
 }
 
 /** 履歴・通知に載せる編集者の形にする */

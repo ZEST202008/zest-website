@@ -10,10 +10,12 @@ import type { Revision } from '@/lib/knowledge/history';
  * ここが「編集を開く」ための支え。間違いを防ぐ代わりに、戻せるようにしている。
  */
 export default function History({
+  endpoint,
   slug,
   revisions,
   canEdit,
 }: {
+  endpoint: string;
   slug: string;
   revisions: Revision[];
   canEdit: boolean;
@@ -34,7 +36,7 @@ export default function History({
     setBusy(revision.id);
     setError('');
     try {
-      const res = await fetch('/api/client/knowledge', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug, action: 'restore', revisionId: revision.id }),

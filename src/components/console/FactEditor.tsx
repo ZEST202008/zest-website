@@ -9,7 +9,8 @@ import { useRouter } from 'next/navigation';
  * 保存前に「AIに渡る形」を見せるのではなく、保存後に履歴から戻せる作りにしている。
  * 承認を待たずに直せるほうが、料金改定のような急ぎの更新に合う。
  */
-export default function Editor({
+export default function FactEditor({
+  endpoint,
   slug,
   action,
   initial,
@@ -18,6 +19,7 @@ export default function Editor({
   canEdit,
   rows = 14,
 }: {
+  endpoint: string;
   slug: string;
   action: 'profile' | 'corrections';
   initial: string;
@@ -48,7 +50,7 @@ export default function Editor({
     setMessage('');
     setError('');
     try {
-      const res = await fetch('/api/client/knowledge', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug, action, text }),

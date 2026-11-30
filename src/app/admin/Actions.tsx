@@ -4,7 +4,16 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 /** テナント1件に対する操作ボタン。設定の書き換えはCLI側に置いている */
-export default function Actions({ slug, isActive }: { slug: string; isActive: boolean }) {
+export default function Actions({
+  slug,
+  isActive,
+  showSync = true,
+}: {
+  slug: string;
+  isActive: boolean;
+  /** 詳細画面では取り込み元の欄に同じボタンがあるので隠す */
+  showSync?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
@@ -42,9 +51,11 @@ export default function Actions({ slug, isActive }: { slug: string; isActive: bo
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button onClick={() => run('sync')} disabled={!!busy} className={button}>
-        {busy === 'sync' ? '取り込み中…' : '知識を取り直す'}
-      </button>
+      {showSync && (
+        <button onClick={() => run('sync')} disabled={!!busy} className={button}>
+          {busy === 'sync' ? '取り込み中…' : '知識を取り直す'}
+        </button>
+      )}
       {isActive ? (
         <button
           onClick={() => run('suspend', `${slug} のチャットを停止します。よろしいですか？`)}
