@@ -10,6 +10,7 @@ import { resolveTargets } from '@/lib/notify';
 import { getMembers } from '@/lib/client-auth/members';
 import { fieldsFor, currentValue } from '@/lib/tenant/fields';
 import { CORRECTION_SOURCE_ID, CORRECTION_SOURCE_LABEL } from '@/lib/knowledge/types';
+import { APP_URL } from '@/lib/app-url';
 import SettingsForm from '@/components/console/SettingsForm';
 import ChannelManager from '@/components/console/ChannelManager';
 import SourceManager from '@/components/console/SourceManager';
@@ -69,7 +70,7 @@ export default async function TenantDetail({ params }: { params: Promise<{ slug:
   ]);
 
   const channels = resolveTargets(tenant);
-  const appUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com';
+  const appUrl = APP_URL;
   const fields = fieldsFor('zest');
   const values = Object.fromEntries(fields.map((f) => [f.key, currentValue(tenant, f.key)]));
   const corrections = sources.find((s) => s.id === CORRECTION_SOURCE_ID)?.text ?? '';

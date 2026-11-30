@@ -8,6 +8,7 @@ import {
 import { listTenantsForEmail } from '@/lib/client-auth/members';
 import { sendLoginLink } from '@/lib/client-auth/login-email';
 import { looksLikeEmail, normalizeEmail } from '@/lib/client-auth/types';
+import { APP_URL } from '@/lib/app-url';
 
 /**
  * ログインリンクの送信。
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'ログインリンクを発行できませんでした' }, { status: 500 });
   }
 
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(req.url).origin;
+  const base = APP_URL;
   const tenants = await Promise.all(slugs.map((slug) => getTenant(slug)));
   await sendLoginLink({
     email,

@@ -508,7 +508,8 @@ CLIENT_AUTH_SECRET=test-secret npx tsx scripts/check-client.mts
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude API（全社共通） |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Upstash Redis |
-| `NEXT_PUBLIC_SITE_URL` | このアプリ自身のURL（埋め込みタグ・返信リンクの基点） |
+| `NEXT_PUBLIC_SITE_URL` | 会社サイトのURL（SEOのメタデータ、自社サイトからの埋め込み許可） |
+| `NEXT_PUBLIC_APP_URL` | プロダクトのURL（埋め込みタグ・管理画面・返信リンクの基点）。未設定なら上と同じ |
 | `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | 訪問者への通知メール。差出人の表示名はテナント設定から |
 | `CRON_SECRET` | 知識同期・日次ダイジェストの認証 |
 | `CLIENT_AUTH_SECRET` | クライアント画面のログイン署名鍵。**未設定なら `/client` は閉じる** |
@@ -529,3 +530,41 @@ CLIENT_AUTH_SECRET=test-secret npx tsx scripts/check-client.mts
   1社目に渡す前に、実アドレス1件で届くことを確かめること。
 - **先方の編集をZESTが承認する流れ**：いまは「先に直してもらって、あとから通知」。
   事故が起きたら承認を挟む形に変えられるよう、`clientCanEdit` で止められるようにしてある。
+
+---
+
+## プロダクトを別ホストへ出す
+
+管理画面・クライアント画面・埋め込みスクリプトは、会社サイトと同じホスト
+（`www.zest2020.com`）から配っている。導入先が増える前に、プロダクトだけを
+別ホスト（`app.zest2020.com` など）へ移せるようにしてある。
+
+**先に移すほど安い。** 埋め込みタグは先方のサイトのHTMLに貼られるので、
+配ったあとにホストを変えると、貼った会社すべてに差し替えを頼むことになる。
+
+### 分け方
+
+| | 使うところ |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | 会社サイト。SEOのメタデータ、「自社サイトからの埋め込みは常に許可」の判定 |
+| `NEXT_PUBLIC_APP_URL` | プロダクト。埋め込みスクリプトの配布元、管理画面・クライアント画面・担当者返信ページ、メールに入れるリンク |
+
+`NEXT_PUBLIC_APP_URL` が未設定なら `NEXT_PUBLIC_SITE_URL` と同じになる。
+**環境変数を足すまで動きは変わらない。**
+
+### 移す手順
+
+1. Vercelのプロジェクトにドメイン `app.zest2020.com` を追加
+2. Cloudflareで `app` の CNAME を Vercel が指示する先に向ける
+3. Vercelの環境変数に `NEXT_PUBLIC_APP_URL=https://app.zest2020.com` を追加して再デプロイ
+4. 既存の導入先には新しい埋め込みタグを渡す（`www` 側も当面は動く）
+
+### 気をつけること
+
+埋め込みのiframeはプロダクト側から配信されるので、チャットAPIへのリクエストには
+**プロダクトのオリジン**が付く。許可判定でここを落とすと全テナントのチャットが403に
+なる。`builtinOrigins()`（`src/lib/app-url.ts`）が APP と SITE の両方を返すのは
+このため。`scripts/check-app-url.mts` で確認している。
+
+次の段階としてVercelプロジェクトを分けるときは、**URLが変わらないので先方への
+依頼が要らない**。そのための準備でもある。

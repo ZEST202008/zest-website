@@ -13,6 +13,7 @@
 import { NextRequest } from 'next/server';
 import { getActiveTenant, DEFAULT_TENANT_SLUG } from './store';
 import { TenantConfig, isValidSlug } from './types';
+import { builtinOrigins } from '../app-url';
 
 export const TENANT_HEADER = 'x-tenant';
 
@@ -52,8 +53,8 @@ export async function resolveTenant(
  */
 export function isOriginAllowed(tenant: TenantConfig, origin: string | null): boolean {
   if (!origin) return true; // 同一オリジンのfetchではOriginが付かないことがある
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? '';
-  if (siteUrl && origin === new URL(siteUrl).origin) return true;
+  // 埋め込みのiframeはプロダクト側から配信されるので、そのオリジンも常に許可する
+  if (builtinOrigins().includes(origin)) return true;
   return tenant.allowedOrigins.some((allowed) => {
     try {
       return new URL(allowed).origin === origin;
