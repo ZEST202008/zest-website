@@ -8,6 +8,8 @@ import {
 import { AiChatArt } from '@/components/graphics/service-art';
 import { AiChatFlowDiagram } from '@/components/graphics/service-diagrams';
 
+import DocumentSection from '@/components/lead/DocumentSection';
+
 export const metadata: Metadata = {
   title: 'AIチャットアシスタント｜Webサイトの離脱を商談機会に変えるAI接客',
   description: 'Webサイトに眠る「見えない機会損失」を、取りこぼしの少ない「商談機会」へ。フォーム入力の手間や営業への警戒感から離脱していた訪問者へ、AIが自然な会話の中でリードを獲得し売上機会を最大化。初期費用50万円・月額5万円のフルマネージド。',
@@ -441,6 +443,9 @@ export default function AiChatAssistantPage() {
           </div>
         </div>
       </section>
+
+      {/* ── 資料ダウンロード ── */}
+      <DocumentSection service="ai-chat" />
 
       {/* ── 次のステップ ── */}
       <section className="bg-brand-navy py-16">
