@@ -74,6 +74,12 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
   const [showResult, setShowResult] = useState(false);
   const [copied, setCopied] = useState(false);
   const startTracked = useRef(false);
+  // 診断そのものの先頭。サービスページに埋め込むと診断はページの途中にあるので、
+  // 結果表示で window.scrollTo(0) するとページ最上部まで飛んでしまう。
+  const rootRef = useRef<HTMLElement>(null);
+
+  /** 診断の先頭へ。固定ヘッダーに潜らないよう scroll-mt で余白を取っている */
+  const scrollToTop = () => rootRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 
   const answeredCount = QUESTIONS.filter((q) => {
     const v = answers[q.id];
@@ -108,7 +114,7 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
     exitQuery.set('verdict', result.verdict);
 
     return (
-      <section className="py-16">
+      <section ref={rootRef} className="py-16 scroll-mt-24">
         <div className="container-inner max-w-2xl">
           <div className="card border-2 border-brand-orange mb-8">
             <div className="flex items-center gap-3 mb-4">
@@ -210,7 +216,7 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
             </pre>
           </details>
 
-          <button onClick={() => { setShowResult(false); setAnswers({}); startTracked.current = false; }}
+          <button onClick={() => { setShowResult(false); setAnswers({}); startTracked.current = false; scrollToTop(); }}
             className="mt-6 text-sm text-slate-400 hover:text-slate-600">
             もう一度診断する
           </button>
@@ -222,7 +228,7 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
   let currentBlock = '';
 
   return (
-    <section className="py-12">
+    <section ref={rootRef} className="py-12 scroll-mt-24">
       <div className="container-inner max-w-2xl">
         {showBackLink && (
           <Link href={query ? `/is?${query}` : '/is'}
@@ -305,7 +311,7 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
                 upside: result.upside.score,
               });
               setShowResult(true);
-              window.scrollTo({ top: 0 });
+              scrollToTop();
             }}
             disabled={!complete}
             className={`btn-primary ${!complete ? 'opacity-40 cursor-not-allowed' : ''}`}>
