@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   ArrowRight, Target, Clock, Archive, TrendingUp,
-  CheckCircle, AlertTriangle, PhoneOff, Repeat, Package,
+  CheckCircle, Package,
 } from 'lucide-react';
 import { InsideSalesArt } from '@/components/graphics/service-art';
+import IsDiagnosis from '@/components/lead/IsDiagnosis';
+import DocumentSection from '@/components/lead/DocumentSection';
 import { InsideSales90Diagram } from '@/components/graphics/service-diagrams';
 
 export const metadata: Metadata = {
@@ -20,21 +22,30 @@ export const metadata: Metadata = {
 
 // ── データ定義 ────────────────────────────────────────
 
-const DEFECTS = [
+// 外の代行と社内チームの比較。
+// 依頼どおり、左（代行）を赤や✗で否定的に見せる装飾は使わない。
+// 違いは「良し悪し」ではなく「誰が・何のために連絡するか」なので、
+// 左は淡く、右を強調するだけにとどめる。
+const COMPARISON = [
   {
-    icon: <AlertTriangle size={20} className="text-red-400" />,
-    title: 'アポ数管理の限界',
-    desc: '「アポを○件取れ」のプレッシャーが、見込みのない顧客への無理なアプローチを生む。顧客の約7割が、自社を理解していない無作為な営業電話に不信感を抱いている。（HubSpot調査）',
+    label: '誰が連絡するか',
+    outsource: '御社の名前で、外の人がかける',
+    inhouse: '御社の人材が、御社の言葉で連絡する',
   },
   {
-    icon: <PhoneOff size={20} className="text-red-400" />,
-    title: 'フルタイムによるメンタル崩壊',
-    desc: '断られることが前提の業務をフルタイムで行うことは人間の精神構造に反し、離職を招きコストが流出する。IS導入企業の半数以上が「担当者の定着」に頭を抱えている。（スマートキャンプ調査）',
+    label: '連絡の目的',
+    outsource: '契約で決めた成果（アポの数など）を追う',
+    inhouse: 'お付き合いを続けること。売り込まない連絡も、大切な仕事',
   },
   {
-    icon: <Repeat size={20} className="text-red-400" />,
-    title: '代行依存のブラックボックス',
-    desc: '外部代行に高額な固定費を払っても、契約終了と同時にノウハウも人材もすべて失われる「永遠のレンタルモデル」。自社に何も資産が残らない。',
+    label: 'お取引先にとって',
+    outsource: '知らない人からの電話',
+    inhouse: '御社からの、気にかけてもらえる連絡',
+  },
+  {
+    label: 'やめたとき',
+    outsource: '人もノウハウも、社内に残らない',
+    inhouse: '4つの営業資産と、お取引先の記録が残る',
   },
 ];
 
@@ -42,8 +53,8 @@ const CONCEPTS = [
   {
     icon: <Target size={22} className="text-brand-orange" />,
     num: 'Concept 01',
-    title: 'プロセスKPI — 行動のみを管理する',
-    desc: 'アポ獲得数や「とにかく○件かけろ」という量の押し付けを完全に排除。評価するのは「ベストタイム架電・翌日準備・システム主導の追客・CRM完全入力」という型の反復のみ。正しいプロセスの先に、アポという成果は必然としてこぼれ落ちてくる。',
+    title: 'KFSの型を導入し、KPIで管理する',
+    desc: '私たちが長年の現場で見極めてきた、成果に直結する行動（KFS：Key Factor for Success）。その「型」を、御社に合わせて導入します。管理するのは、アポ獲得数や「とにかく○件かけろ」という量ではなく、その型を決めたとおりに繰り返せているかどうか。「ベストタイム架電・翌日準備・システム主導の追客・CRM完全入力」という型の反復を、行動の目標（KPI）で見続けます。正しいプロセスの先に、アポという成果は必然としてこぼれ落ちてくる。',
   },
   {
     icon: <Clock size={22} className="text-brand-orange" />,
@@ -60,8 +71,8 @@ const CONCEPTS = [
   {
     icon: <TrendingUp size={22} className="text-brand-orange" />,
     num: 'Concept 04',
-    title: 'あえての「高時給設定」— プレミアムポジション化とロイヤリティの極大化',
-    desc: '市場相場より明確に高い時給（例：1,500〜2,000円）を意図的に設定。「短時間・ストレスフリー・高時給」という条件が「この仕事は手放したくない」という強烈なロイヤリティを生み出し、離職率が限界まで下がる。さらに「決められたプロセスへの厳格な遵守」という経営にとって最高の見返りを得られる、極めて合理的な先行投資。',
+    title: 'あえての「高時給設定」— エンゲージメントを高める',
+    desc: '市場相場より明確に高い時給（例：1,500〜2,000円）を意図的に設定。「短時間・高時給」という条件が「この仕事を大切にしたい」という気持ちを生み、定着につながります。仕事に誇りを持ったスタッフは、決められたプロセスを自ら大切に守り、チームの成果に力を注ぎます。経営にとって、極めて合理的な先行投資です。',
   },
 ];
 
@@ -194,24 +205,49 @@ export default function InsideSalesPage() {
         </div>
       </section>
 
-      {/* ── 従来型ISの3つの欠陥 ── */}
+      {/* ── 外に任せるか、御社の中につくるか ── */}
       <section className="bg-brand-bg py-20">
         <div className="container-inner max-w-4xl" data-reveal>
-          <span className="section-label">Structural Defects</span>
-          <h2 className="section-title">従来のIS・外部代行に潜む「3つの構造的欠陥」</h2>
+          <span className="section-label">In-house or Outsource</span>
+          <h2 className="section-title">長年のお取引先との信用を、外に預けますか</h2>
           <p className="section-sub mb-10">
-            必要性を理解し、代行依頼をした企業の多くが失敗（撤退）しています。その理由は明確です。
+            お取引先は、御社が何十年もかけて築いてきた信用そのものです。専任チームは、売り込むためではなく、
+            お付き合いを続けるために、ほどよい間隔で、御社の人が丁寧に連絡を重ねます。
+            その積み重ねが、御社の看板（ブランド）を守り、育てていきます。
           </p>
-          <div className="grid md:grid-cols-3 gap-6">
-            {DEFECTS.map((d) => (
-              <div key={d.title} className="card">
-                <div className="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center mb-4">
-                  {d.icon}
-                </div>
-                <h3 className="font-black text-brand-navy text-lg mb-3">{d.title}</h3>
-                <p className="text-slate-600 text-sm leading-relaxed">{d.desc}</p>
-              </div>
-            ))}
+          {/* 横スクロールを出さないため、表ではなく2枚のカードにしている。
+              スマホでは縦に積まれる */}
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="card">
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Outsource</div>
+              <h3 className="font-black text-slate-500 text-lg mb-5">外の代行に任せる場合</h3>
+              <dl className="space-y-4">
+                {COMPARISON.map((row) => (
+                  <div key={row.label}>
+                    <dt className="text-xs font-bold text-slate-400 mb-1">{row.label}</dt>
+                    <dd className="text-slate-500 text-sm leading-relaxed">{row.outsource}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="card border-l-4 border-l-brand-orange">
+              <div className="text-xs font-bold text-brand-orange uppercase tracking-wider mb-4">In-house</div>
+              <h3 className="font-black text-brand-navy text-lg mb-5">社内に専任チームをつくる場合</h3>
+              <dl className="space-y-4">
+                {COMPARISON.map((row) => (
+                  <div key={row.label}>
+                    <dt className="text-xs font-bold text-brand-orange mb-1">{row.label}</dt>
+                    <dd className="text-slate-600 text-sm leading-relaxed">{row.inhouse}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+          <div className="card mt-6 bg-white">
+            <p className="text-slate-600 text-sm leading-relaxed">
+              専任チームは、アポの数ではなく、決めた行動を型どおりに続けられているか（KPI）で見ます。
+              だから、受注に直結しない連絡も、大切な成果として続けられます。
+            </p>
           </div>
         </div>
       </section>
@@ -220,7 +256,7 @@ export default function InsideSalesPage() {
       <section className="py-20">
         <div className="container-inner" data-reveal>
           <span className="section-label">4 Core Concepts</span>
-          <h2 className="section-title">欠陥を排除した「究極にシンプル」な4つのコア・コンセプト</h2>
+          <h2 className="section-title">掘り起こしを続けられる、「究極にシンプル」な4つのコア・コンセプト</h2>
           <p className="section-sub mb-12 max-w-2xl">
             精神論・根性論・アポ数ノルマを完全排除。気合や高度なスキルに依存せず、
             システムと「型」に沿ってルーティンを回すだけで成果が出る仕組みを構築します。
@@ -457,6 +493,16 @@ export default function InsideSalesPage() {
           </div>
         </div>
       </section>
+
+      {/* ── 無料診断 ── */}
+      <section className="py-20">
+        <div className="container-inner" data-reveal>
+          <IsDiagnosis />
+        </div>
+      </section>
+
+      {/* ── 資料ダウンロード ── */}
+      <DocumentSection service="inside-sales" />
 
       {/* ── 次のステップ（カチカタ・SheetViz連携） ── */}
       <section className="bg-brand-navy py-16">

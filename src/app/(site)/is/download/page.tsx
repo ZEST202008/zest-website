@@ -20,7 +20,7 @@ function Content() {
           <ArrowLeft size={16} /> 戻る
         </Link>
         <h1 className="section-title">サービス概要の資料</h1>
-        <p className="section-sub mb-8">休眠のお取引先から売上をつくる仕組みについて、考え方と進め方をまとめた資料です（A4横・13ページ）。ご入力のあと、その場でダウンロードいただけます。</p>
+        <p className="section-sub mb-8">休眠のお取引先から売上をつくる仕組みについて、考え方と進め方をまとめた資料です（7ページ・5分ほどで読めます）。ご入力のあと、その場でダウンロードいただけます。</p>
         <LeadForm
           type="document"
           viaDiagnosis={params.get('via') === 'diagnosis'}
