@@ -12,8 +12,8 @@ import JsonLd from '@/components/seo/JsonLd';
 import { serviceJsonLd, breadcrumbJsonLd } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
-  title: 'インサイドセールス内製化プログラム｜最短90日で自走するIS組織へ',
-  description: '眠っている既存休眠顧客を、取りこぼしの少ない商談機会へ。初期費用150万円・月額3万円で、持続可能なIS組織を最短90日で社内に完全内製化するプログラム。',
+  title: 'インサイドセールス内製化プログラム｜止まったお取引先を掘り起こす専任チームを社内に',
+  description: '取引が止まったお取引先へ定期的に連絡を続ける専任チームを、御社の社内に立ち上げます。初期費用150万円、運用は月約9万円（システム3万円＋スタッフ人件費の目安6万円）。立ち上げは目安3か月、最長4か月。',
   openGraph: {
     images: [{ url: '/og/v3/inside-sales.png', width: 1200, height: 630, alt: 'インサイドセールス内製化プログラム' }],
   },
@@ -56,19 +56,19 @@ const CONCEPTS = [
     icon: <Target size={22} className="text-brand-orange" />,
     num: 'Concept 01',
     title: 'KFSの型を導入し、KPIで管理する',
-    desc: '私たちが長年の現場で見極めてきた、成果に直結する行動（KFS：Key Factor for Success）。その「型」を、御社に合わせて導入します。管理するのは、アポ獲得数や「とにかく○件かけろ」という量ではなく、その型を決めたとおりに繰り返せているかどうか。「ベストタイム架電・翌日準備・システム主導の追客・CRM完全入力」という型の反復を、行動の目標（KPI）で見続けます。正しいプロセスの先に、アポという成果は必然としてこぼれ落ちてくる。',
+    desc: '私たちが長年の現場で見極めてきた、成果に直結する行動（KFS：Key Factor for Success）。その「型」を、御社に合わせて導入します。管理するのは、アポ獲得数や「とにかく○件かけろ」という量ではなく、その型を決めたとおりに繰り返せているかどうか。「ベストタイム架電・翌日準備・システム主導の追客・CRMへの記録」という型の反復を、行動の目標（KPI）で見続けます。成果は、正しいプロセスを続けた先についてきます。',
   },
   {
     icon: <Clock size={22} className="text-brand-orange" />,
     num: 'Concept 02',
     title: '週2〜3日・1日5時間の超高効率モデル',
-    desc: 'フルタイムで精神をすり減らすのではなく、集中した短時間で最大の成果を出す。「週2〜3日・1日5時間・高時給」という条件が、能力は高いがフルタイムでは働けない優秀な潜在層（主婦層など）を独占的に獲得する戦略的な採用優位にもなる。',
+    desc: 'フルタイムで精神をすり減らすのではなく、集中した短時間で最大の成果を出す。「週2〜3日・1日5時間・高時給」という条件は、能力は高くてもフルタイムでは働けない方（子育て中の方など）に届きやすく、採用の面でも有利に働きます。',
   },
   {
     icon: <Archive size={22} className="text-brand-orange" />,
     num: 'Concept 03',
     title: '定期接触による「タイミングキャッチ」',
-    desc: '多忙な外勤営業が追いきれない休眠顧客に、CRMと型化されたオペレーションで継続的なタッチポイントを構築。ニーズが再燃する絶好のタイミングを逃さず検知し、最も熱量の高い状態でフィールド営業へトスアップする「最強のレーダー」として機能する。',
+    desc: '多忙な外勤営業が追いきれない休眠顧客に、CRMと型化されたオペレーションで継続的なタッチポイントを構築。ニーズが再び動いたタイミングを捉え、温まった状態でフィールド営業へトスアップします。',
   },
   {
     icon: <TrendingUp size={22} className="text-brand-orange" />,
@@ -88,8 +88,8 @@ const PACKAGES = [
   {
     icon: <Package size={20} className="text-brand-orange" />,
     title: 'セールスプレイブック',
-    label: '必勝の羅針盤（スクリプト内包）',
-    desc: '「私たちの使命」というマインドセットから始まり、ターゲット理解・事前準備・実践スクリプトとFAQ・CRM入力ルールにわたり「確実にアポを獲るプロセス」を体系化した最強の営業バイブル。',
+    label: '現場の羅針盤（台本集を含む）',
+    desc: '「私たちの使命」というマインドセットから始まり、ターゲット理解・事前準備・実践スクリプトとFAQ・CRM入力ルールまでを一冊にまとめた、現場の手引き書。営業の経験がない人でも、同じ質で始められます。',
   },
   {
     icon: <Package size={20} className="text-brand-orange" />,
@@ -175,9 +175,9 @@ export default function InsideSalesPage() {
                 〜自社に眠る「既存休眠顧客」を、商談機会に変える〜
               </p>
               <p className="text-slate-600 leading-relaxed max-w-2xl mb-8">
-                企業が持続的にトップラインを拡大するための最適解は、疲弊を伴う焼き畑の新規営業ではなく、
-                すでに保有している顧客資産の<strong className="text-slate-800">LTV（顧客生涯価値）を最大化すること</strong>。
-                本プログラムは、初期費用150万円・月額3万円で、その仕組みを貴社社内に完全移譲します。
+                売上をもう一段伸ばすとき、新しいお客様を探す前に見直せるのが、すでにお付き合いのあるお取引先です。
+                一社一社との取引を長く、太く続けていくことが、<strong className="text-slate-800">LTV（顧客生涯価値）の最大化</strong>につながります。
+                本プログラムは、初期費用150万円と月約9万円で、その仕組みを御社の社内に立ち上げます。
               </p>
               <Link href="/contact" className="btn-primary">
                 <ArrowRight size={18} /> 無料相談を予約する
@@ -194,19 +194,22 @@ export default function InsideSalesPage() {
       <section className="py-20">
         <div className="container-inner max-w-4xl" data-reveal>
           <span className="section-label">Problem</span>
-          <h2 className="section-title">放置した休眠顧客は、静かに競合へ流出する</h2>
+          <h2 className="section-title">連絡が途絶えたお取引先は、静かに他社へ移っていく</h2>
           <p className="section-sub mb-10">
-            多忙な外勤営業は「今すぐ売れない」既存・休眠顧客のフォローを構造的に後回しにします。
-            これは単なる売上の機会損失にとどまらず、長期間放置された顧客が静かに競合へ流出する
-            <strong className="text-slate-800">「サイレント・ネガティブ（ブランド毀損）」</strong>を生みます。
+            多忙な外勤営業は、「今すぐ売れない」既存・休眠のお取引先への連絡を、構造的に後回しにします。
+            これは売上の機会損失にとどまりません。連絡が途絶えているあいだに、
+            <strong className="text-slate-800">お取引先が他社へ移っていくこと</strong>があります。
           </p>
+          {/* ここも赤で脅かさない。左は淡く、右を強調するだけにとどめる。
+              「見捨てられたと感じている」はLP・プレスリリースと食い違っていた。
+              あちらは「御社を嫌いになったのではなく、連絡が途絶えただけ」と書いている。 */}
           <div className="grid md:grid-cols-2 gap-6">
-            <div className="card border-l-4 border-l-red-400">
-              <div className="text-xs font-bold text-red-400 uppercase tracking-wider mb-2">放置した場合</div>
-              <h3 className="font-black text-brand-navy text-lg mb-2">サイレント・ネガティブ</h3>
-              <p className="text-slate-600 text-sm leading-relaxed">
-                連絡が途絶えた顧客は、貴社を「忘れた」のではなく「見捨てられた」と感じている。
-                ニーズが再燃したとき、最初に頭に浮かぶのは競合他社の名前になる。
+            <div className="card">
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">連絡が途絶えたままの場合</div>
+              <h3 className="font-black text-slate-500 text-lg mb-2">静かに他社へ移っていく</h3>
+              <p className="text-slate-500 text-sm leading-relaxed">
+                取引が止まったお取引先の多くは、御社を嫌いになったわけではなく、連絡が途絶えただけです。
+                ただ、そのあいだに必要が生まれれば、最初に頭に浮かぶのは連絡を取り続けている会社になります。
               </p>
             </div>
             <div className="card border-l-4 border-l-brand-orange">
@@ -215,7 +218,7 @@ export default function InsideSalesPage() {
               <p className="text-slate-600 text-sm leading-relaxed">
                 すぐに受注に繋がらなくとも、定期的に「関係を温め続ける」ことは、
                 ニーズが再燃した瞬間に真っ先に相談される存在となるための
-                最強のポジティブ・ブランディングになる。
+                御社の看板（ブランド）を守り、育てることにつながります。
               </p>
             </div>
           </div>
@@ -275,7 +278,7 @@ export default function InsideSalesPage() {
           <span className="section-label">4 Core Concepts</span>
           <h2 className="section-title">掘り起こしを続けられる、「究極にシンプル」な4つのコア・コンセプト</h2>
           <p className="section-sub mb-12 max-w-2xl">
-            精神論・根性論・アポ数ノルマを完全排除。気合や高度なスキルに依存せず、
+            精神論やアポ数のノルマには頼りません。気合や高度なスキルに依存せず、
             システムと「型」に沿ってルーティンを回すだけで成果が出る仕組みを構築します。
           </p>
           <div className="grid md:grid-cols-2 gap-6">
@@ -299,40 +302,44 @@ export default function InsideSalesPage() {
       <section className="bg-brand-bg py-20">
         <div className="container-inner max-w-4xl" data-reveal>
           <span className="section-label">Cost Comparison</span>
-          <h2 className="section-title">残酷なランニングコスト比較</h2>
+          <h2 className="section-title">外に任せる場合と、御社の中につくる場合</h2>
           <p className="section-sub mb-10">
-            一度構築すれば、コストはパートスタッフの人件費のみ。
-            蓄積された顧客データとノウハウは、すべて自社の永続的な資産になります。
+            立ち上げたあとの毎月の費用は、スタッフの人件費とシステム利用料です。
+            お取引先の記録と仕組みは、御社の中に残ります。
           </p>
+          {/* 代行を赤や✗で否定的に見せる装飾は使わない（広告・LPと同じ方針）。
+              左は淡く、右を強調するだけにとどめる。
+              他社の相場は出典を示せないので、金額は書かない。 */}
           <div className="grid md:grid-cols-2 gap-6">
-            <div className="card opacity-70 border border-red-200">
-              <div className="text-xs font-bold text-red-400 uppercase tracking-wider mb-3">IS代行・外注の場合</div>
-              <div className="text-3xl font-black text-brand-navy mb-2">月額 40〜80万円</div>
+            <div className="card">
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">外の代行に任せる場合</div>
+              <div className="text-2xl font-black text-slate-500 mb-2 leading-snug">毎月の費用が、<br />続けるあいだ発生する</div>
               <p className="text-slate-500 text-sm leading-relaxed mb-4">
-                毎月高額なフィーが流出し続ける。契約終了と同時にノウハウも人材もすべて消える
-                「永遠のレンタルモデル」。自社に何も残らない。
+                御社の名前で、外の人が連絡します。契約が終わると、ノウハウも人材も社内には残りません。
               </p>
               <ul className="space-y-1.5">
-                {['自社にノウハウが残らない', '契約期間中もコストが増え続ける', 'ブランドを毀損するリスク'].map(t => (
-                  <li key={t} className="flex items-center gap-2 text-sm text-red-400">
-                    <span className="text-red-400">✗</span> {t}
+                {['ノウハウが社内に残らない', '続けるあいだ費用がかかり続ける', 'お取引先との記録が手元に残らない'].map(t => (
+                  <li key={t} className="flex items-start gap-2 text-sm text-slate-500">
+                    <span className="text-slate-400 mt-0.5">・</span> {t}
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="card border-2 border-brand-orange">
-              <div className="text-xs font-bold text-brand-orange uppercase tracking-wider mb-3">本プログラム（内製化後）</div>
+            <div className="card border-l-4 border-l-brand-orange">
+              <div className="text-xs font-bold text-brand-orange uppercase tracking-wider mb-3">御社の中につくる場合（本プログラム）</div>
               <div className="text-2xl font-black text-brand-navy mb-1 leading-snug">
-                システム費用 月3万円<br />＋ 自社スタッフの人件費
+                月 約9万円<br />
+                <span className="text-base font-bold text-slate-500">システム利用料 3万円 ＋ スタッフ人件費の目安 6万円</span>
               </div>
               <p className="text-xs text-slate-400 mb-4">
-                人件費の試算例：時給1,500円 × 1日5時間 × 月8日（週2日）＝ 60,000円 / 1名<br />
-                ※ システム費用（SheetViz IS）はアカウント1〜5名枠。6名以上に増やす場合は別途お見積もりします。
+                人件費の試算例：時給1,500円 × 1日5時間 × 月8日（週2日）＝ 60,000円 / 1名（御社が直接雇用）<br />
+                ※ システム費用（SheetViz IS）はアカウント1〜5名枠。6名以上に増やす場合は別途お見積もりします。<br />
+                ※ 別に、立ち上げの初期費用150万円（一度きり）がかかります。
               </p>
               <ul className="space-y-1.5">
-                {['顧客データ・ノウハウはすべて自社資産', '人員を増やすだけで売上が純増', 'AI時代に備えた独自データが蓄積される'].map(t => (
-                  <li key={t} className="flex items-center gap-2 text-sm text-slate-700">
-                    <CheckCircle size={14} className="text-brand-orange shrink-0" /> {t}
+                {['お取引先の記録とノウハウが社内に残る', '人を増やせば、同じ型のまま広げられる', '御社の人が、御社の言葉で連絡する'].map(t => (
+                  <li key={t} className="flex items-start gap-2 text-sm text-slate-700">
+                    <CheckCircle size={14} className="text-brand-orange shrink-0 mt-0.5" /> {t}
                   </li>
                 ))}
               </ul>
@@ -345,7 +352,7 @@ export default function InsideSalesPage() {
       <section className="py-20">
         <div className="container-inner" data-reveal>
           <span className="section-label">Deliverables</span>
-          <h2 className="section-title">貴社に完全移譲する「4つの営業資産」</h2>
+          <h2 className="section-title">御社の社内に残る「4つの営業資産」</h2>
           <p className="section-sub mb-12 max-w-2xl">
             一過性の外注ではなく、プログラム終了後も自走し続ける資産を丸ごとお渡しします。
           </p>
@@ -407,9 +414,9 @@ export default function InsideSalesPage() {
       <section className="py-20">
         <div className="container-inner max-w-4xl" data-reveal>
           <span className="section-label">Evidence</span>
-          <h2 className="section-title">「アポは必然としてこぼれ落ちてくる」。私たちはそう考えています</h2>
+          <h2 className="section-title">机の上の理屈ではなく、現場で確かめてきた方法です</h2>
           <p className="section-sub mb-10">
-            机上の空論ではありません。正しいプロセスを積み重ねれば、アポは必然としてこぼれ落ちてくる。私たちはそう考え、2つの裏付けとシステムをセットにした型をつくってきました。
+            正しいプロセスを積み重ねた先に、商談は生まれます。私たちはそう考え、2つの裏付けとシステムをセットにした型をつくってきました。
           </p>
           <div className="grid md:grid-cols-2 gap-6 mb-10">
             <div className="card">
@@ -482,29 +489,47 @@ export default function InsideSalesPage() {
               </div>
               <p className="text-slate-500 text-xs mt-1">アカウント数1〜5名枠（管理者1名含む）。6名以上に増やす場合は別途お見積もりします。</p>
             </div>
+            {/* LPは「月約9万円」と書いている。ここでシステム利用料だけを大きく出すと、
+                見比べた社長には違う金額に見える。合計を同じ場所に出す。 */}
+            <div className="border-t border-slate-100 pt-4 mt-4">
+              <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                毎月の目安（立ち上げのあと）
+              </div>
+              <div className="text-2xl font-black text-brand-navy">
+                約90,000 <span className="text-sm font-bold text-slate-400">円 / 月（税別）</span>
+              </div>
+              <p className="text-slate-500 text-xs mt-1">
+                システム利用料 月30,000円 ＋ スタッフ人件費の目安 月60,000円。
+                人件費は時給1,500円 × 1日5時間 × 月8日（週2日）・1名の例で、スタッフは御社が直接雇用します。
+                時給や勤務日数は、地域や会社によって変わります。
+              </p>
+            </div>
           </div>
           {/* ROI比較 */}
           <div className="space-y-4">
-            <h3 className="font-black text-brand-navy text-lg">比較：他モデルとのROI</h3>
-            <div className="card border border-red-200 bg-red-50/30">
-              <div className="text-xs font-bold text-red-400 uppercase tracking-wider mb-2">
-                VS アポイント獲得代行（成果報酬型）— 1アポ 1.5〜3万円
+            <h3 className="font-black text-brand-navy text-lg">外に任せる場合との違い</h3>
+            {/* 代行を悪く言わない。仕組みの違いだけを並べる（広告・LPと同じ方針）。
+                他社の相場は出典を示せないので、金額は書かない。 */}
+            <p className="text-slate-500 text-sm">
+              どちらが良い悪いではありません。お金の出かたと、やめたときに何が残るかが違います。
+            </p>
+            <div className="card">
+              <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                アポイント獲得代行（成果報酬型）
               </div>
               <p className="text-slate-600 text-sm leading-relaxed">
-                「アポの量」で稼ぐモデルのため強引な架電が行われがち。
-                貴社の顧客リスト（金脈）と自社ブランドが焼き尽くされ、
-                見えないブランド毀損コストが膨らみ続けます。
+                契約で決めた成果（アポの数など）を追う形です。御社の名前で、外の人が連絡します。
+                やめた日に、お取引先とのやり取りの記録は社内に残りません。
               </p>
             </div>
-            <div className="card border border-red-200 bg-red-50/30">
-              <div className="text-xs font-bold text-red-400 uppercase tracking-wider mb-2">
-                VS インサイドセールス代行（月額固定型）— 毎月 40〜80万円
+            <div className="card">
+              <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                インサイドセールス代行（月額固定型）
               </div>
               <p className="text-slate-600 text-sm leading-relaxed">
-                年間480〜960万円が外部に流出し続けます。契約終了と同時にノウハウも人材も失われる
-                「永遠のレンタルモデル」で、自社には何も残りません。本プログラムは
-                <strong className="text-slate-800">初期費用と自社スタッフの人件費が中心</strong>のため、
-                続けるほど差が開き、蓄積した顧客データとノウハウは自社の資産として残ります。
+                続けるあいだ、毎月の費用がかかり続けます。契約が終わると、ノウハウも人材も社内には残りません。
+                本プログラムは<strong className="text-slate-800">初期費用が一度きりで、そのあとは御社のスタッフの人件費とシステム利用料</strong>です。
+                続けるほど差が開き、お取引先の記録と4つの営業資産は御社に残ります。
               </p>
             </div>
           </div>
