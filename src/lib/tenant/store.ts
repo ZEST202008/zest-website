@@ -43,7 +43,8 @@ function builtinDefaultTenant(): TenantConfig {
     isActive: true,
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.zest2020.com',
     brandColor: '#e04001',
-    supportEmail: 'shunpei.tanzawa@zest2020.com',
+    // 問い合わせ者へ送る通知メールの本文に出る。個人のアドレスは置かない。
+    supportEmail: 'contact@zest2020.com',
     emailFromName: 'ZEST Inc.',
     emailFooter: '株式会社ZEST　〒107-0061 東京都港区北青山3-6-7',
     slack: {

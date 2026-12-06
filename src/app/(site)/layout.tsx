@@ -69,10 +69,12 @@ const organizationJsonLd = {
     streetAddress: '北青山3-6-7',
     addressCountry: 'JP',
   },
+  // 全ページのHTMLに出力され、検索エンジンにも読み取られる。
+  // 個人のアドレスではなく、会社の窓口を置く。
   contactPoint: {
     '@type': 'ContactPoint',
     contactType: 'sales',
-    email: 'shunpei.tanzawa@zest2020.com',
+    email: 'contact@zest2020.com',
     availableLanguage: ['ja'],
   },
 };
