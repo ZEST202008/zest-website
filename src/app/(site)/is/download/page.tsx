@@ -6,16 +6,16 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import LeadForm from '@/components/lead/LeadForm';
 import { readPersonalization } from '@/lib/is-diagnosis/personalize';
+import { backLinkHref } from '@/lib/is-diagnosis/back-link';
 
 function Content() {
   const params = useSearchParams();
   const p = readPersonalization(params);
-  const query = params.toString();
 
   return (
     <section className="py-16">
       <div className="container-inner max-w-xl">
-        <Link href={query ? `/is?${query}` : '/is'}
+        <Link href={backLinkHref(params)}
           className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-orange no-underline mb-8">
           <ArrowLeft size={16} /> 戻る
         </Link>

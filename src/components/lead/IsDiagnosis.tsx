@@ -65,7 +65,15 @@ function buildForwardText(result: DiagnosisResult, company: string | null): stri
   ].join('\n');
 }
 
-function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
+/**
+ * 診断がどこに置かれているか。
+ *   campaign … 営業メールの着地ページ /is/diagnosis
+ *   service  … 公開のサービスページ /services/inside-sales
+ * 置かれ方で出口の行き先が変わるので、見た目ではなく文脈として受け取る。
+ */
+type Placement = 'campaign' | 'service';
+
+function DiagnosisContent({ showBackLink, placement }: { showBackLink: boolean; placement: Placement }) {
   const params = useSearchParams();
   const p = readPersonalization(params);
   const query = params.toString();
@@ -131,6 +139,8 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
     const exitQuery = new URLSearchParams(query);
     exitQuery.set('via', 'diagnosis');
     exitQuery.set('verdict', result.verdict);
+    // 予約ページの「戻る」を、営業メール用の /is ではなくサービスページへ返すため。
+    if (placement === 'service') exitQuery.set('from', 'service');
 
     return (
       <section ref={rootRef} className="py-16 scroll-mt-24">
@@ -209,9 +219,18 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
               </button>
             )}
 
-            <Link href={`/is/download?${exitQuery.toString()}`} className="btn-secondary w-full justify-center">
-              サービス概要の資料をもらう（無料）
-            </Link>
+            {/* サービスページには同じ資料フォームがすぐ下にある。
+                そこへ送らずに /is/download へ飛ばすと、同じフォームを2枚
+                持つことになり、営業メール用のページに公開の導線が流れ込む。 */}
+            {placement === 'service' ? (
+              <a href="#document" className="btn-secondary w-full justify-center">
+                サービス概要の資料をもらう（無料）
+              </a>
+            ) : (
+              <Link href={`/is/download?${exitQuery.toString()}`} className="btn-secondary w-full justify-center">
+                サービス概要の資料をもらう（無料）
+              </Link>
+            )}
 
             {pres.primaryCta === 'meeting' && (
               <button
@@ -341,10 +360,13 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
   );
 }
 
-export default function IsDiagnosis({ showBackLink = false }: { showBackLink?: boolean }) {
+export default function IsDiagnosis({
+  showBackLink = false,
+  placement = 'campaign',
+}: { showBackLink?: boolean; placement?: Placement }) {
   return (
     <Suspense fallback={null}>
-      <DiagnosisContent showBackLink={showBackLink} />
+      <DiagnosisContent showBackLink={showBackLink} placement={placement} />
     </Suspense>
   );
 }

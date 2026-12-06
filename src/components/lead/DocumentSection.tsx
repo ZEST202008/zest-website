@@ -25,8 +25,10 @@ const COPY: Record<ServiceId, { title: string; sub: string }> = {
  */
 export default function DocumentSection({ service }: { service: ServiceId }) {
   const copy = COPY[service];
+  // id は診断結果の「資料をもらう」から飛んでくる先。
+  // scroll-mt はヘッダーに見出しが隠れないための余白。
   return (
-    <section className="bg-brand-bg py-20">
+    <section id="document" className="bg-brand-bg py-20 scroll-mt-24">
       <div className="container-inner max-w-xl" data-reveal>
         <span className="section-label">Document</span>
         <h2 className="section-title">{copy.title}</h2>
