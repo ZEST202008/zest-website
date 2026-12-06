@@ -8,6 +8,7 @@ import { QUESTIONS, type Answers, type QuestionId } from '@/lib/is-diagnosis/que
 import { evaluate, isComplete, VERDICT_PRESENTATION, type DiagnosisResult } from '@/lib/is-diagnosis/scoring';
 import { readPersonalization } from '@/lib/is-diagnosis/personalize';
 import { trackEvent, AnalyticsEvent } from '@/lib/analytics';
+import { trackMeta } from '@/lib/tracking';
 
 /**
  * インサイドセールスの無料診断（11問）。
@@ -348,6 +349,9 @@ function DiagnosisContent({ showBackLink, placement }: { showBackLink: boolean; 
                 verdict: result.verdict,
                 upside: result.upside.score,
               });
+              // 広告の最適化はMeta側の数字で回るので、同じ瞬間にピクセルへも送る。
+              // GTMを経由させないのは、管理画面の設定ミスで黙って落ちるのを避けるため。
+              trackMeta('Lead', { content_name: 'is_diagnosis', verdict: result.verdict });
               setShowResult(true);
             }}
             disabled={!complete}

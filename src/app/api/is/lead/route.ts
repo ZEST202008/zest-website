@@ -34,6 +34,12 @@ interface LeadPayload {
   viaDiagnosis?: boolean;
   /** 診断の判定（経由した場合） */
   verdict?: string;
+  /**
+   * 「ZESTをどこで知りましたか」の自己申告（任意）。
+   * 広告・プレスリリース・営業メールを同時に走らせると、数字だけでは
+   * どれが効いたのか切り分けられないため、本人の申告で裏を取る。
+   */
+  source?: string;
   /** 予約時に聞く項目。設問はサービスごとに違うため、ラベルと回答の組で受ける */
   answers?: { label: string; value: string }[];
   note?: string;
@@ -83,6 +89,7 @@ export async function POST(req: NextRequest) {
     `*会社名:*\n${body.company}`,
     `*メールアドレス:*\n${body.email}`,
     body.name ? `*お名前:*\n${body.name}` : null,
+    body.source ? `*知ったきっかけ:*\n${body.source}` : null,
     ...(body.answers ?? []).map((a) => `*${a.label}:*\n${a.value}`),
   ].filter(Boolean) as string[];
 
