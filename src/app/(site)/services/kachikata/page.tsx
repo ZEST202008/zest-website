@@ -11,6 +11,8 @@ import {
 import DiagnosisSection from './DiagnosisSection';
 import { KachikataArt } from '@/components/graphics/service-art';
 import { KachikataCycleDiagram } from '@/components/graphics/service-diagrams';
+import JsonLd from '@/components/seo/JsonLd';
+import { serviceJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
   title: 'カチカタ | KFS特定・営業の型化サービス',
@@ -330,6 +332,22 @@ const FAQS = [
 export default function KachikataPage() {
   return (
     <>
+      {/* 構造化データ。ページに書いてあることだけを機械向けに言い直す */}
+      <JsonLd
+        data={serviceJsonLd({
+          name: 'カチカタ',
+          serviceType: '営業の型化・KFS特定支援',
+          description: 'トップセールスの行動パターンをデータで解析し、誰もが再現できる「型」として定着させるサービス。',
+          path: '/services/kachikata',
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'ホーム', path: '/' },
+          { name: 'カチカタ', path: '/services/kachikata' },
+        ])}
+      />
+      <JsonLd data={faqJsonLd(FAQS)} />
       {/* ── Hero ── */}
       <section className="surface-grid bg-brand-bg border-b border-slate-200 py-20">
         <div className="container-inner" data-reveal>

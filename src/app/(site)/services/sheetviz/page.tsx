@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { ArrowRight, BarChart2, Users, FileText, RefreshCw, Bell } from 'lucide-react';
 import { SheetVizArt } from '@/components/graphics/service-art';
 import { SheetVizStructureDiagram } from '@/components/graphics/service-diagrams';
+import JsonLd from '@/components/seo/JsonLd';
+import { serviceJsonLd, breadcrumbJsonLd } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
   title: 'SheetViz | Google Sheetsベース営業支援プラットフォーム',
@@ -68,18 +70,38 @@ const AUTOMATIONS = [
 export default function SheetVizPage() {
   return (
     <>
+      {/* 構造化データ。ページに書いてあることだけを機械向けに言い直す */}
+      <JsonLd
+        data={serviceJsonLd({
+          name: 'SheetViz',
+          serviceType: '営業支援プラットフォーム（CRM）',
+          description: 'Google Sheetsを基盤にした営業支援プラットフォーム。フィールドセールス・インサイドセールス・管理職の3役割に最適化した3アプリで構成する。',
+          path: '/services/sheetviz',
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'ホーム', path: '/' },
+          { name: 'SheetViz', path: '/services/sheetviz' },
+        ])}
+      />
       {/* Hero */}
       <section className="surface-grid bg-brand-bg border-b border-slate-200 py-20">
         <div className="container-inner" data-reveal>
           <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_360px] md:items-center">
             <div>
               <span className="section-label">Service</span>
-              <div className="flex items-center gap-4 mb-4">
-                <Image src="/sheetviz-logo.png" alt="SheetViz" width={160} height={48} className="h-12 w-auto object-contain" />
-              </div>
-              <p className="text-xl text-brand-orange font-bold mb-6">
-                Google Sheetsを基盤にした、営業組織まるごとDXプラットフォーム
-              </p>
+              {/* 視覚的な見出しはロゴ画像なので、h1 の中に入れる。
+                  画像の alt「SheetViz」とキャッチコピーが h1 のテキストになる。
+                  h1 の中身は phrasing content に限られるため div は使わない。 */}
+              <h1>
+                <span className="flex items-center gap-4 mb-4">
+                  <Image src="/sheetviz-logo.png" alt="SheetViz" width={160} height={48} className="h-12 w-auto object-contain" />
+                </span>
+                <span className="block text-xl text-brand-orange font-bold mb-6">
+                  Google Sheetsを基盤にした、営業組織まるごとDXプラットフォーム
+                </span>
+              </h1>
               <p className="text-slate-600 leading-relaxed max-w-2xl mb-8">
                 1つのGoogle Sheetsを共通データソースに、フィールドセールス・インサイドセールス・管理職の
                 3役割に最適化した3アプリで構成。導入の重さゼロ、現場の使いやすさ最大限を両立します。

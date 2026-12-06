@@ -8,6 +8,8 @@ import { InsideSalesArt } from '@/components/graphics/service-art';
 import IsDiagnosis from '@/components/lead/IsDiagnosis';
 import DocumentSection from '@/components/lead/DocumentSection';
 import { InsideSales90Diagram } from '@/components/graphics/service-diagrams';
+import JsonLd from '@/components/seo/JsonLd';
+import { serviceJsonLd, breadcrumbJsonLd } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
   title: 'インサイドセールス内製化プログラム｜最短90日で自走するIS組織へ',
@@ -144,6 +146,21 @@ const ROADMAP = [
 export default function InsideSalesPage() {
   return (
     <>
+      {/* 構造化データ。ページに書いてあることだけを機械向けに言い直す */}
+      <JsonLd
+        data={serviceJsonLd({
+          name: 'インサイドセールス内製化プログラム',
+          serviceType: 'インサイドセールスの内製化支援',
+          description: '取引が止まったお取引先への定期的な連絡を担う専任チームを、導入企業の社内に立ち上げる支援。',
+          path: '/services/inside-sales',
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'ホーム', path: '/' },
+          { name: 'インサイドセールス内製化', path: '/services/inside-sales' },
+        ])}
+      />
       {/* ── Hero ── */}
       <section className="surface-grid bg-brand-bg border-b border-slate-200 py-20">
         <div className="container-inner" data-reveal>
