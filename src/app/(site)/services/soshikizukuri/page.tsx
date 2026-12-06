@@ -8,6 +8,8 @@ import {
   ManagementCycleFigure,
   InsightProcessFigure,
 } from '@/components/graphics/soshikizukuri-art';
+import JsonLd from '@/components/seo/JsonLd';
+import { serviceJsonLd, breadcrumbJsonLd } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
   title: '組織づくり支援｜集団から、組織へ',
@@ -159,6 +161,21 @@ const TRACK_RECORD = [
 export default function SoshikizukuriPage() {
   return (
     <>
+      {/* 構造化データ。ページに書いてあることだけを機械向けに言い直す */}
+      <JsonLd
+        data={serviceJsonLd({
+          name: '組織づくり支援',
+          serviceType: '組織開発・営業組織づくり支援',
+          description: '勘と経験に頼った集団を、勝ち方を共有する組織へ変える支援。',
+          path: '/services/soshikizukuri',
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'ホーム', path: '/' },
+          { name: '組織づくり支援', path: '/services/soshikizukuri' },
+        ])}
+      />
       {/* ── ① 見出しとリード ── */}
       <section className="surface-grid bg-brand-bg border-b border-slate-200 py-20">
         <div className="container-inner" data-reveal>

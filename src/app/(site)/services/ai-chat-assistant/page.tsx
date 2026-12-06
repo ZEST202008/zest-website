@@ -9,6 +9,8 @@ import { AiChatArt } from '@/components/graphics/service-art';
 import { AiChatFlowDiagram } from '@/components/graphics/service-diagrams';
 
 import DocumentSection from '@/components/lead/DocumentSection';
+import JsonLd from '@/components/seo/JsonLd';
+import { serviceJsonLd, breadcrumbJsonLd, faqJsonLd } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
   title: 'AIチャットアシスタント｜Webサイトの離脱を商談機会に変えるAI接客',
@@ -120,6 +122,22 @@ const FAQS = [
 export default function AiChatAssistantPage() {
   return (
     <>
+      {/* 構造化データ。ページに書いてあることだけを機械向けに言い直す */}
+      <JsonLd
+        data={serviceJsonLd({
+          name: 'AIチャットアシスタント',
+          serviceType: 'Webサイト向けAI接客・リード獲得',
+          description: 'Webサイトの訪問者にAIが会話で応対し、離脱していた訪問者を商談機会へつなぐフルマネージドサービス。',
+          path: '/services/ai-chat-assistant',
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'ホーム', path: '/' },
+          { name: 'AIチャットアシスタント', path: '/services/ai-chat-assistant' },
+        ])}
+      />
+      <JsonLd data={faqJsonLd(FAQS)} />
       {/* ── Hero ── */}
       <section className="surface-grid bg-brand-bg border-b border-slate-200 py-20">
         <div className="container-inner" data-reveal>

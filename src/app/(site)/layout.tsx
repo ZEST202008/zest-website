@@ -4,6 +4,7 @@ import Footer from '@/components/layout/Footer';
 import ChatWidget from '@/components/chat/ChatWidget';
 import GoogleAnalytics from '@/components/analytics/GoogleAnalytics';
 import ScrollReveal from '@/components/motion/ScrollReveal';
+import JsonLd from '@/components/seo/JsonLd';
 
 /**
  * 自社サイト（www.zest2020.com）の枠。
@@ -85,10 +86,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           （ウィジェット側に既定値を持たせると、画像未設定の導入企業に
           ZESTのキャラクターが出てしまうため） */}
       <ChatWidget avatarUrl="/chat-assistant.png" launcherStyle="character" />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
-      />
+      <JsonLd data={organizationJsonLd} />
     </>
   );
 }

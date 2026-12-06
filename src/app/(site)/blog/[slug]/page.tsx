@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { getBlogPosts, getBlogPostContent } from '@/lib/notion';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import JsonLd from '@/components/seo/JsonLd';
+import { blogPostingJsonLd } from '@/lib/seo/structured-data';
 
 // 10分ごとに作り直す。公開直後に反映したいときは /api/revalidate を叩く。
 export const revalidate = 600;
@@ -24,7 +26,19 @@ export async function generateMetadata(
     const posts = await getBlogPosts();
     const post = posts.find((p) => p.slug === slug);
     if (post) {
-      return { title: post.title, description: post.excerpt };
+      return {
+        title: post.title,
+        description: post.excerpt,
+        // 記事として扱わせる。公開日が検索結果やSNSカードに出る
+        openGraph: {
+          type: 'article',
+          title: post.title,
+          description: post.excerpt,
+          url: `/blog/${post.slug}`,
+          ...(post.date ? { publishedTime: post.date } : {}),
+          ...(post.coverUrl ? { images: [{ url: post.coverUrl }] } : {}),
+        },
+      };
     }
   } catch (e) {
     console.error('[blog] メタデータの取得に失敗しました', e);
@@ -69,6 +83,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
   return (
     <article className="py-16">
+      <JsonLd data={blogPostingJsonLd(post)} />
       <div className="container-inner max-w-3xl">
 
         {/* 戻るリンク */}

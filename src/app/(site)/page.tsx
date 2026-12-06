@@ -1,8 +1,23 @@
+import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, TrendingUp, BadgePercent, Sparkles } from 'lucide-react';
 import { ShudanToSoshikiFigure } from '@/components/graphics/soshikizukuri-art';
+
+/**
+ * トップページだけの title / description。
+ *
+ * 無い場合は (site)/layout.tsx の既定が使われるが、既定の title は
+ * 「ZEST Inc. | 組織づくり × データ活用」で、買い手が打つ言葉が入っていない。
+ * トップは社名で検索された人と、サービス名で検索された人の両方が着くので、
+ * どちらにも答える文にする。
+ */
+export const metadata: Metadata = {
+  title: '株式会社ZEST｜中小企業の営業を、仕組みで支える',
+  description:
+    '勘と経験を再現性のある「型」に変える組織づくりと、その型をデータで更新し続けるデータ活用の2本柱。営業の型化（カチカタ）、営業CRM（SheetViz）、インサイドセールス内製化、AIチャットアシスタントを提供しています。',
+};
 
 // 読み込み時アニメーションの遅延（ヒーロー）
 const load = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties;
