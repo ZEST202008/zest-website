@@ -24,7 +24,7 @@
 /** 本番のコンテナID／ピクセルID。取得したらここに貼る */
 const PRODUCTION_GTM_ID = '';
 const PRODUCTION_META_PIXEL_ID = '';
-const PRODUCTION_CLARITY_ID = '';
+const PRODUCTION_CLARITY_ID = 'zov0bqce3c';
 
 /** この host でアクセスされたときだけ計測する（analytics.ts と同じ値） */
 const PRODUCTION_HOST = 'www.zest2020.com';
