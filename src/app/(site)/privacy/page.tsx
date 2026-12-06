@@ -100,7 +100,7 @@ export default function PrivacyPage() {
               <li>取得した情報を第三者に提供・販売することはありません。</li>
               <li>
                 ご連絡の停止をご希望の場合は、当社からのメールに記載の配信停止先、または
-                <a href="mailto:shunpei.tanzawa@zest2020.com" className="text-brand-orange hover:underline">shunpei.tanzawa@zest2020.com</a>
+                <a href="mailto:contact@zest2020.com" className="text-brand-orange hover:underline">contact@zest2020.com</a>
                 までご連絡ください。速やかに送信を停止し、以後ご連絡いたしません。
               </li>
             </ul>
