@@ -137,7 +137,7 @@ export function InsideSales90Diagram() {
   const phases = [
     { x: 42, title: 'Day 0–30', sub: '設計・リスト整備' },
     { x: 247, title: 'Day 31–60', sub: 'ZESTが実行、社内が並走' },
-    { x: 452, title: 'Day 61–90', sub: '社内へ完全移譲' },
+    { x: 452, title: 'Day 61–90', sub: '社内へ引き渡し' },
   ];
   const CROSS = 655; // Day 90 の位置
   return (
