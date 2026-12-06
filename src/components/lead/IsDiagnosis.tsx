@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Check, Copy } from 'lucide-react';
 import { QUESTIONS, type Answers, type QuestionId } from '@/lib/is-diagnosis/questions';
@@ -78,8 +78,27 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
   // 結果表示で window.scrollTo(0) するとページ最上部まで飛んでしまう。
   const rootRef = useRef<HTMLElement>(null);
 
-  /** 診断の先頭へ。固定ヘッダーに潜らないよう scroll-mt で余白を取っている */
-  const scrollToTop = () => rootRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  // 表示の切り替え後にスクロールする。
+  //
+  // クリック直後に scrollIntoView しても狙った位置に着かない。
+  // 設問11問の縦長の画面から短い結果画面に変わるとページ全体が一気に縮み、
+  // 先に決めたスクロール位置がブラウザに丸め直されて、フッターまで送られてしまう。
+  // 描画が終わってから測り直す必要があるので useEffect に置いている。
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    // 2フレーム待つ。1フレーム目では縮んだ後の高さがまだ確定しておらず、
+    // そこで測ると行き先がずれる。
+    // behavior は既定（瞬間移動）にする。smooth だと、縮んだぶんブラウザが
+    // スクロール位置を詰め直す動きに割り込まれ、途中で止まってフッターに残る。
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        rootRef.current?.scrollIntoView({ block: 'start' });
+      });
+    });
+    return () => { cancelAnimationFrame(outer); cancelAnimationFrame(inner); };
+  }, [showResult]);
 
   const answeredCount = QUESTIONS.filter((q) => {
     const v = answers[q.id];
@@ -216,7 +235,7 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
             </pre>
           </details>
 
-          <button onClick={() => { setShowResult(false); setAnswers({}); startTracked.current = false; scrollToTop(); }}
+          <button onClick={() => { setShowResult(false); setAnswers({}); startTracked.current = false; }}
             className="mt-6 text-sm text-slate-400 hover:text-slate-600">
             もう一度診断する
           </button>
@@ -311,7 +330,6 @@ function DiagnosisContent({ showBackLink }: { showBackLink: boolean }) {
                 upside: result.upside.score,
               });
               setShowResult(true);
-              scrollToTop();
             }}
             disabled={!complete}
             className={`btn-primary ${!complete ? 'opacity-40 cursor-not-allowed' : ''}`}>
