@@ -3,8 +3,29 @@
 import { useState } from 'react';
 import { CalendarDays, Download } from 'lucide-react';
 import { trackEvent, AnalyticsEvent } from '@/lib/analytics';
+import { trackMeta } from '@/lib/tracking';
 
 type LeadType = 'document' | 'meeting';
+
+/**
+ * 「ZESTをどこで知りましたか」の選択肢。
+ *
+ * 広告・プレスリリース・営業メールを同時に走らせると、どれが効いたのかが
+ * 数字だけでは切り分けられない（同じ社長に3つとも当たる設計のため）。
+ * 本人の申告は、それを確かめる唯一の手がかりになる。
+ *
+ * 任意にしてあるのは、必須にすると送信率が落ちるため。
+ * 順番は、いま走らせる施策が上に来るようにしている。
+ */
+const SOURCES = [
+  'Web広告（Facebook・Instagram）',
+  'ZESTからのメール',
+  'プレスリリース・ニュース記事',
+  '検索（Google・Yahoo!など）',
+  '知人・取引先からの紹介',
+  '以前から知っていた',
+  'その他',
+];
 export type ServiceId = 'inside-sales' | 'ai-chat';
 
 interface Question {
@@ -111,6 +132,7 @@ export default function LeadForm({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [source, setSource] = useState('');
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +156,7 @@ export default function LeadForm({
           email,
           viaDiagnosis,
           verdict,
+          source,
           // 設問はサービスごとに違うので、固定のキーではなくラベルと回答の組で送る
           answers: cfg.meetingQuestions
             .filter((q) => answers[q.id])
@@ -144,8 +167,9 @@ export default function LeadForm({
       if (!res.ok) throw new Error(data.error ?? '送信に失敗しました。');
       trackEvent(
         type === 'document' ? AnalyticsEvent.IsDocumentRequest : AnalyticsEvent.IsMeetingRequest,
-        { service, via: viaDiagnosis ? 'diagnosis' : 'direct', ...(verdict ? { verdict } : {}) }
+        { service, via: viaDiagnosis ? 'diagnosis' : 'direct', ...(verdict ? { verdict } : {}), ...(source ? { source } : {}) }
       );
+      trackMeta(type === 'document' ? 'CompleteRegistration' : 'Schedule', { content_name: service });
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : '送信に失敗しました。');
@@ -224,6 +248,16 @@ export default function LeadForm({
       <div>
         <label htmlFor="name" className="block text-sm font-bold text-brand-navy mb-1.5">お名前</label>
         <input id="name" className={field} value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+
+      <div>
+        <label htmlFor="source" className="block text-sm font-bold text-brand-navy mb-1.5">
+          ZESTをどこで知りましたか <span className="text-xs font-normal text-slate-400">任意</span>
+        </label>
+        <select id="source" className={field} value={source} onChange={(e) => setSource(e.target.value)}>
+          <option value="">選択してください</option>
+          {SOURCES.map((o) => <option key={o}>{o}</option>)}
+        </select>
       </div>
 
       {type === 'meeting' && cfg.meetingQuestions.map((q) => (

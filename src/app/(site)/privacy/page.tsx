@@ -70,11 +70,20 @@ export default function PrivacyPage() {
           </div>
 
           <div>
-            <h2 className="text-lg font-black text-brand-navy mb-3">第6条（Cookie・アクセス解析）</h2>
+            <h2 className="text-lg font-black text-brand-navy mb-3">第6条（Cookie・アクセス解析・広告配信）</h2>
             <p>
-              当社ウェブサイトでは、サービスの利便性向上・利用状況把握のためCookieおよびアクセス解析ツール（Google Analytics等）を使用することがあります。
-              これらのツールはCookieを使用してお客様の情報を収集しますが、個人を特定するものではありません。
+              当社ウェブサイトでは、サービスの利便性向上・利用状況の把握・広告の効果測定のため、Cookieおよび以下のツールを使用します。
+              いずれもCookieを使用して情報を収集しますが、お客様個人を特定するものではありません。
+            </p>
+            <ul className="list-disc pl-5 space-y-1 mt-3">
+              <li>Google アナリティクス（Google LLC）— 利用状況の把握</li>
+              <li>Google タグマネージャー（Google LLC）— 上記タグの管理</li>
+              <li>Meta ピクセル（Meta Platforms, Inc.）— 広告の効果測定、および当サイトを閲覧された方への広告配信（リターゲティング）</li>
+              <li>Microsoft Clarity（Microsoft Corporation）— ページの読まれ方の把握</li>
+            </ul>
+            <p className="mt-3">
               ブラウザの設定によりCookieを無効にすることができますが、一部の機能が利用できなくなる場合があります。
+              広告配信の停止は、各社の設定ページ（Googleの<a href="https://myadcenter.google.com/" target="_blank" rel="noopener noreferrer" className="text-brand-orange hover:underline">広告設定</a>、Metaの<a href="https://www.facebook.com/adpreferences/ad_settings" target="_blank" rel="noopener noreferrer" className="text-brand-orange hover:underline">広告設定</a>）からも行えます。
             </p>
           </div>
 

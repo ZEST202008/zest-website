@@ -3,6 +3,9 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import ChatWidget from '@/components/chat/ChatWidget';
 import GoogleAnalytics from '@/components/analytics/GoogleAnalytics';
+import GoogleTagManager from '@/components/analytics/GoogleTagManager';
+import MetaPixel from '@/components/analytics/MetaPixel';
+import MicrosoftClarity from '@/components/analytics/MicrosoftClarity';
 import ScrollReveal from '@/components/motion/ScrollReveal';
 import JsonLd from '@/components/seo/JsonLd';
 
@@ -78,6 +81,10 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
   return (
     <>
       <GoogleAnalytics />
+      {/* 広告まわりの計測。IDが未設定の間は、いずれも何も出力しない（src/lib/tracking.ts） */}
+      <GoogleTagManager />
+      <MetaPixel />
+      <MicrosoftClarity />
       <ScrollReveal />
       <Header />
       <main>{children}</main>
