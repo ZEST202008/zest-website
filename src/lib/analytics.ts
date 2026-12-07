@@ -48,12 +48,30 @@ declare global {
 }
 
 /**
- * 任意のGA4イベントを送信する。
- * gtagが読み込まれていない環境（開発・プレビュー・測定ID未設定）では何もしない。
+ * 任意のGA4イベントを送信し、あわせて dataLayer にも積む。
+ *
+ * gtagが読み込まれていない環境（開発・プレビュー・測定ID未設定）では
+ * GA4へは何も送らない。dataLayer への push はそれとは独立に行う。
+ *
+ * 【なぜ dataLayer にも積むのか】
+ * GA4とMetaピクセルはコードから直接送っているので、計測そのものはGTMに依存しない。
+ * ここで積むのは、あとからGTMに足すタグ——Google広告のコンバージョンタグなど——が
+ * 「いつコンバージョンしたか」を知れるようにするため。これが無いと、GTMを置いても
+ * トリガーの作りようがなく、結局コードを触ることになる。
+ *
+ * 【1か所にまとめた理由】
+ * 送信先ごとに呼び出しを分けると、イベントを足したときに片方だけ漏れる。
+ * GTM側のトリガーは必要なものだけ拾えばよいので、ここでは全部流す。
+ *
+ * 【gtag と dataLayer の共有について】
+ * gtag.js も window.dataLayer を使うが、`event` キーを持つオブジェクトの push は
+ * GTMの作法で、gtag 側は無視する。両方を載せても衝突しない。
  */
 export function trackEvent(name: string, params: GtagParams = {}): void {
-  if (typeof window === 'undefined' || !window.gtag) return;
-  window.gtag('event', name, params);
+  if (typeof window === 'undefined') return;
+  if (window.gtag) window.gtag('event', name, params);
+  window.dataLayer = window.dataLayer ?? [];
+  window.dataLayer.push({ event: name, ...params });
 }
 
 /** ページビューを手動送信する（App Router のクライアント遷移用） */

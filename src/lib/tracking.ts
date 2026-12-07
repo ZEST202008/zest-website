@@ -21,7 +21,16 @@
  * GTMは、あとから足す広告タグ（Google広告のコンバージョンタグなど）の入れ物として置く。
  */
 
-/** 本番のコンテナID／ピクセルID。取得したらここに貼る */
+/**
+ * 本番のコンテナID／ピクセルID。取得したらここに貼る。
+ *
+ * 【GTMを空のままにしている理由（2026-12-07）】
+ * コンテナ GTM-WSHS642 は作成済みだが、中にGoogleタグが入っており、
+ * GA4 の G-XQXF53ZDP5 と Google広告の AW-329854185 を発火させる設定になっている。
+ * このサイトが使っているGA4は G-YVTJXSLHDD なので、そのまま読み込むと
+ * 別プロパティにも送られ、数字が2つに割れる。
+ * コンテナからGoogleタグを外す（またはGA4のIDをそろえる）までは空にしておく。
+ */
 const PRODUCTION_GTM_ID = '';
 const PRODUCTION_META_PIXEL_ID = '5607269859497662';
 const PRODUCTION_CLARITY_ID = 'zov0bqce3c';
