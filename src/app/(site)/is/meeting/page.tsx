@@ -26,6 +26,7 @@ function Content() {
           viaDiagnosis={params.get('via') === 'diagnosis'}
           verdict={params.get('verdict') ?? undefined}
           defaultCompany={p.company ?? undefined}
+          from={params.get('from') ?? undefined}
         />
       </div>
     </section>

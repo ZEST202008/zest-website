@@ -104,6 +104,9 @@ export const AnalyticsEvent = {
 
   // ── インサイドセールス内製化の入口診断 ──
   // 設計書のKPI（診断の開始率・完了率、資料DL数、打ち合わせ申込数〈診断経由かどうか別〉）に対応する
+  /** 広告LPの表示と、LP内のボタンのクリック（variant で売上版・費用版を分ける） */
+  IsLpView: 'is_lp_view',
+  IsLpCtaClick: 'is_lp_cta_click',
   /** 着地ページの表示 */
   IsEntryView: 'is_entry_view',
   /** 診断の開始（最初の回答） */

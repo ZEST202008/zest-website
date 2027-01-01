@@ -111,6 +111,8 @@ interface Props {
   viaDiagnosis?: boolean;
   verdict?: string;
   defaultCompany?: string;
+  /** どこから来たか（広告LPなら sales / cost）。GA4のイベントに付ける */
+  from?: string;
 }
 
 const COPY: Record<LeadType, { submit: string; consent: string }> = {
@@ -125,7 +127,7 @@ const COPY: Record<LeadType, { submit: string; consent: string }> = {
 };
 
 export default function LeadForm({
-  type, service = 'inside-sales', viaDiagnosis = false, verdict, defaultCompany,
+  type, service = 'inside-sales', viaDiagnosis = false, verdict, defaultCompany, from,
 }: Props) {
   const cfg = SERVICE[service];
   const [company, setCompany] = useState(defaultCompany ?? '');
@@ -167,7 +169,7 @@ export default function LeadForm({
       if (!res.ok) throw new Error(data.error ?? '送信に失敗しました。');
       trackEvent(
         type === 'document' ? AnalyticsEvent.IsDocumentRequest : AnalyticsEvent.IsMeetingRequest,
-        { service, via: viaDiagnosis ? 'diagnosis' : 'direct', ...(verdict ? { verdict } : {}), ...(source ? { source } : {}) }
+        { service, via: viaDiagnosis ? 'diagnosis' : 'direct', ...(verdict ? { verdict } : {}), ...(source ? { source } : {}), from }
       );
       trackMeta(type === 'document' ? 'CompleteRegistration' : 'Schedule', { content_name: service });
       setDone(true);
