@@ -1,7 +1,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import TrackedLink from '@/components/analytics/TrackedLink';
+import { AnalyticsEvent } from '@/lib/analytics';
 import type { Author } from '@/lib/blog/authors';
+import { resolveCta } from '@/lib/blog/cta';
 import type { TocItem } from '@/lib/blog/render';
 import type { BlogPost } from '@/lib/notion';
 
@@ -46,30 +49,22 @@ export function AuthorCard({ author }: { author: Author }) {
   );
 }
 
-/** 読み終えた人の次の行き先。お知らせには付けない */
-export function ArticleCta({ category }: { category: string }) {
-  if (category === 'お知らせ') return null;
-  const cta =
-    category === '技術'
-      ? {
-          title: '自社の業務に合わせた仕組みを、つくりませんか',
-          body: '「何から手をつけるか」の整理からご相談いただけます。',
-          href: '/contact',
-          label: '無料で相談する',
-        }
-      : {
-          title: '止まったお取引先を、掘り起こせる会社かどうか',
-          body: '全11問・約3分の無料診断で確かめられます。売上などの数字の入力は不要です。',
-          href: '/services/inside-sales#diagnosis',
-          label: '無料診断をはじめる',
-        };
+/** 読み終えた人の次の行き先。どの記事から進んだかを計測する */
+export function ArticleCta({ post }: { post: BlogPost }) {
+  const cta = resolveCta(post.cta, post.category);
+  if (!cta) return null;
   return (
     <aside aria-label="ご案内" className="rounded-2xl bg-brand-navy text-white px-6 py-8 md:px-10 mt-12">
       <p className="text-xl font-black leading-snug mb-2">{cta.title}</p>
       <p className="text-sm text-slate-200 leading-relaxed mb-5">{cta.body}</p>
-      <Link href={cta.href} className="btn-primary">
+      <TrackedLink
+        href={cta.href}
+        className="btn-primary"
+        event={AnalyticsEvent.BlogCtaClick}
+        eventParams={{ article: post.slug, cta: cta.id }}
+      >
         {cta.label} <ArrowRight size={16} />
-      </Link>
+      </TrackedLink>
     </aside>
   );
 }

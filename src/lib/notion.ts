@@ -44,6 +44,8 @@ export type BlogPost = {
   /** 公開日（JST・YYYY-MM-DD） */
   date: string;
   category: string;
+  /** 記事の最後に出す案内の名前。空ならカテゴリごとの既定 */
+  cta: string;
   /** 個人の著者。null なら会社名義 */
   author: Author | null;
   coverUrl: string | null;
@@ -76,6 +78,7 @@ export async function getBlogPosts(): Promise<BlogPost[]> {
       excerpt: page.properties.Excerpt?.rich_text?.map((t: any) => t.plain_text).join('') ?? '',
       date: start.length > 10 ? toJstDate(new Date(start)) : start,
       category: page.properties.Category?.select?.name ?? '',
+      cta: page.properties.CTA?.select?.name ?? '',
       author: findAuthor(page.properties.Author?.select?.name ?? ''),
       coverUrl: blogImageUrl('cover', page.cover, page.id, page.last_edited_time),
     };
