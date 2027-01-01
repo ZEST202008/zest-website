@@ -7,6 +7,7 @@ import { ArrowLeft, Check, Copy } from 'lucide-react';
 import { QUESTIONS, type Answers, type QuestionId } from '@/lib/is-diagnosis/questions';
 import { evaluate, isComplete, VERDICT_PRESENTATION, type DiagnosisResult } from '@/lib/is-diagnosis/scoring';
 import { readPersonalization } from '@/lib/is-diagnosis/personalize';
+import { backLinkHref } from '@/lib/is-diagnosis/back-link';
 import { trackEvent, AnalyticsEvent } from '@/lib/analytics';
 import { trackMeta } from '@/lib/tracking';
 
@@ -78,6 +79,8 @@ function DiagnosisContent({ showBackLink, placement }: { showBackLink: boolean; 
   const params = useSearchParams();
   const p = readPersonalization(params);
   const query = params.toString();
+  // どこから診断に来たか。広告LPの売上版と費用版を、診断の完了数で比べるために送る
+  const from = placement === 'service' ? 'service' : params.get('from') ?? undefined;
 
   const [answers, setAnswers] = useState<Answers>({});
   const [showResult, setShowResult] = useState(false);
@@ -118,7 +121,7 @@ function DiagnosisContent({ showBackLink, placement }: { showBackLink: boolean; 
   function answer(id: QuestionId, value: string, type: 'single' | 'multiple') {
     if (!startTracked.current) {
       startTracked.current = true;
-      trackEvent(AnalyticsEvent.IsDiagnosisStart);
+      trackEvent(AnalyticsEvent.IsDiagnosisStart, { from });
     }
     setAnswers((prev) => {
       if (type === 'single') return { ...prev, [id]: value };
@@ -270,7 +273,7 @@ function DiagnosisContent({ showBackLink, placement }: { showBackLink: boolean; 
     <section ref={rootRef} className="py-12 scroll-mt-24">
       <div className="container-inner max-w-2xl">
         {showBackLink && (
-          <Link href={query ? `/is?${query}` : '/is'}
+          <Link href={backLinkHref(params)}
             className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-orange no-underline mb-6">
             <ArrowLeft size={16} /> 戻る
           </Link>
@@ -348,6 +351,7 @@ function DiagnosisContent({ showBackLink, placement }: { showBackLink: boolean; 
               trackEvent(AnalyticsEvent.IsDiagnosisComplete, {
                 verdict: result.verdict,
                 upside: result.upside.score,
+                from,
               });
               // 広告の最適化はMeta側の数字で回るので、同じ瞬間にピクセルへも送る。
               // GTMを経由させないのは、管理画面の設定ミスで黙って落ちるのを避けるため。

@@ -2,10 +2,7 @@ import type { Metadata } from 'next';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import ChatWidget from '@/components/chat/ChatWidget';
-import GoogleAnalytics from '@/components/analytics/GoogleAnalytics';
-import GoogleTagManager from '@/components/analytics/GoogleTagManager';
-import MetaPixel from '@/components/analytics/MetaPixel';
-import MicrosoftClarity from '@/components/analytics/MicrosoftClarity';
+import SiteTags from '@/components/analytics/SiteTags';
 import ScrollReveal from '@/components/motion/ScrollReveal';
 import JsonLd from '@/components/seo/JsonLd';
 
@@ -82,11 +79,7 @@ const organizationJsonLd = {
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <GoogleAnalytics />
-      {/* 広告まわりの計測。IDが未設定の間は、いずれも何も出力しない（src/lib/tracking.ts） */}
-      <GoogleTagManager />
-      <MetaPixel />
-      <MicrosoftClarity />
+      <SiteTags />
       <ScrollReveal />
       <Header />
       <main>{children}</main>

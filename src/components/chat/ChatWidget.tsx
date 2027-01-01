@@ -42,6 +42,8 @@ export interface ChatWidgetProps {
    * 'button'    = アクセントカラーの丸ボタン（画像を用意しない導入企業向け）
    */
   launcherStyle?: 'character' | 'button';
+  /** 読み込みの3秒後に吹き出しを自動で出すか。既定は true */
+  autoBubble?: boolean;
   /** 埋め込み（iframe）で動かす場合 true。開閉を親ページへ通知する */
   embedded?: boolean;
   /** ブラウザに会話を残しておく日数。サーバー側の保持期間に合わせる */
@@ -371,6 +373,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
   const launcherStyle = props.launcherStyle ?? DEFAULTS.launcherStyle;
   const bubbleTitle = props.bubbleTitle ?? DEFAULTS.bubbleTitle;
   const bubbleSubtitle = props.bubbleSubtitle ?? DEFAULTS.bubbleSubtitle;
+  const autoBubble = props.autoBubble ?? true;
   const embedded = props.embedded ?? false;
   const storageKey = storageKeyFor(tenant);
   const historyMaxAgeDays = props.historyMaxAgeDays ?? DEFAULT_HISTORY_MAX_AGE_DAYS;
@@ -466,11 +469,11 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
   // 吹き出しを3秒後に表示、12秒後に自動非表示
   useEffect(() => {
     // セッション復元時は吹き出しを表示しない
-    if (isRestoredSession) return;
+    if (isRestoredSession || !autoBubble) return;
     const show = setTimeout(() => setShowBubble(true), 3000);
     const hide = setTimeout(() => setShowBubble(false), 15000);
     return () => { clearTimeout(show); clearTimeout(hide); };
-  }, [isRestoredSession]);
+  }, [isRestoredSession, autoBubble]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -542,6 +545,12 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
     setOpen(true);
     trackEvent(AnalyticsEvent.ChatOpen, { page_path: window.location.pathname });
   }, []);
+
+  // ページの中のボタンからも開けるようにする（広告LPの「AIに質問する」）
+  useEffect(() => {
+    window.addEventListener('zest-chat:open', openChat);
+    return () => window.removeEventListener('zest-chat:open', openChat);
+  }, [openChat]);
 
   const sendMessage = useCallback(async () => {
     const text = input.trim();
@@ -757,7 +766,7 @@ export default function ChatWidget(props: ChatWidgetProps = {}) {
       {!open && (
         <div
           className="chat-float-enter fixed z-50 flex items-end gap-0"
-          style={{ bottom: '0px', right: '16px' }}
+          style={{ bottom: 'var(--chat-launcher-bottom, 0px)', right: '16px' }}
         >
           {/* 吹き出し */}
           {showBubble && (
