@@ -21,12 +21,16 @@ const DESTINATIONS: Record<string, { path: string; campaign: string }> = {
   ai: { path: '/services/ai-chat-assistant', campaign: 'outbound-ai-chat' },
   kachikata: { path: '/services/kachikata', campaign: 'outbound-kachikata' },
   sheetviz: { path: '/services/sheetviz', campaign: 'outbound-sheetviz' },
-  is: { path: '/services/inside-sales', campaign: 'outbound-inside-sales' },
+  // 営業メール・フォームに載せる2本。サービスページではなく、メール用の着地ページへ送る
+  is: { path: '/is', campaign: 'outbound-inside-sales' },
+  'is-doc': { path: '/is/download', campaign: 'outbound-inside-sales' },
 };
 
 /**
  * 追跡コードの先頭1文字で経路を表す。
  * e = メール / f = 問い合わせフォーム / それ以外は不明として扱う。
+ * いまの営業メールは「経路＋何通目か」（e1・e2・f1 など）だけを付けており、
+ * 会社ごとのコードは付けていない。
  */
 function mediumFromCode(code: string | null): string {
   if (!code) return 'outbound';
