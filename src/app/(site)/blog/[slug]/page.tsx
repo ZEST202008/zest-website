@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getBlogPosts, getBlogPostContent } from '@/lib/notion';
+import { getBlogPosts, getBlogPostContent, type BlogPost } from '@/lib/notion';
+import type { TocItem } from '@/lib/blog/render';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { ArticleCta, AuthorCard, RelatedPosts, TableOfContents } from '@/components/blog/ArticleParts';
 import JsonLd from '@/components/seo/JsonLd';
 import { blogPostingJsonLd } from '@/lib/seo/structured-data';
 
@@ -36,6 +38,7 @@ export async function generateMetadata(
           description: post.excerpt,
           url: `/blog/${post.slug}`,
           ...(post.date ? { publishedTime: post.date } : {}),
+          ...(post.author ? { authors: [post.author.name] } : {}),
           ...(post.coverUrl ? { images: [{ url: post.coverUrl }] } : {}),
         },
       };
@@ -48,15 +51,17 @@ export async function generateMetadata(
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  let post: any = null;
+  let posts: BlogPost[] = [];
+  let post: BlogPost | undefined;
   let content = '';
+  let toc: TocItem[] = [];
   let fetchFailed = false;
 
   try {
-    const posts = await getBlogPosts();
+    posts = await getBlogPosts();
     post = posts.find((p) => p.slug === slug);
     if (post) {
-      content = await getBlogPostContent(post.id);
+      ({ html: content, toc } = await getBlogPostContent(post.id));
     }
   } catch (e) {
     console.error('[blog] 記事の取得に失敗しました', e);
@@ -104,7 +109,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           <h1 className="text-3xl md:text-4xl font-black text-brand-navy leading-tight mb-4">
             {post.title}
           </h1>
-          <p className="text-sm text-slate-400">{post.date}</p>
+          <p className="text-sm text-slate-500">
+            {post.date && <time dateTime={post.date}>{post.date.replace(/-/g, '.')}</time>}
+            {post.author && <span className="ml-3">{post.author.name}</span>}
+          </p>
         </div>
 
         {post.coverUrl && (
@@ -115,9 +123,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           />
         )}
 
+        <TableOfContents items={toc} />
+
         {/* 本文 */}
         <div
-          className="prose prose-slate max-w-none
+          className="blog-body prose prose-slate max-w-none
                      prose-headings:font-black prose-headings:text-brand-navy
                      prose-headings:leading-tight prose-headings:mt-10 prose-headings:mb-4
                      prose-h2:text-2xl prose-h3:text-xl
@@ -128,9 +138,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                      prose-ul:my-6 prose-ol:my-6
                      prose-blockquote:border-brand-orange prose-blockquote:text-slate-600
                      prose-code:text-brand-orange prose-code:bg-orange-50 prose-code:px-1.5
-                     prose-code:py-0.5 prose-code:rounded prose-code:text-sm"
+                     prose-code:py-0.5 prose-code:rounded prose-code:text-sm
+                     prose-code:before:content-none prose-code:after:content-none"
           dangerouslySetInnerHTML={{ __html: content }}
         />
+
+        {post.author && <AuthorCard author={post.author} />}
+        <ArticleCta category={post.category} />
+        <RelatedPosts current={post} posts={posts} />
       </div>
     </article>
   );

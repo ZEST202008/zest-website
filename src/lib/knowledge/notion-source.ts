@@ -13,6 +13,14 @@
  */
 
 import { notion, n2m } from '../notion';
+import { isLivePage } from '../blog/schedule';
+
+/**
+ * AIチャットに読ませないカテゴリ。
+ * 技術記事は開発の裏側の話で、サービスの案内ではない。毎週増えるので、
+ * 混ぜると文字数の枠を使い切り、本来の案内が押し出される。
+ */
+const EXCLUDED_CATEGORIES = ['技術'];
 
 /** 本文まで読みに行く記事数の上限（1記事につきAPIを複数回叩くため） */
 const MAX_ARTICLES = 20;
@@ -50,12 +58,15 @@ export async function fetchNotionBlogKnowledge(databaseId: string): Promise<stri
   for (const page of res.results) {
     // Notionのレスポンス型は実行時にしか定まらないため any で取り出す
     const p = page as any;
+    // 予約公開の記事を、公開日より先にAIが話してしまわないようにする
+    if (!isLivePage(p)) continue;
     const title = p.properties?.Title?.title?.[0]?.plain_text ?? '';
     if (!title) continue;
 
     const excerpt = p.properties?.Excerpt?.rich_text?.[0]?.plain_text ?? '';
     const date = p.properties?.Date?.date?.start ?? '';
     const category = p.properties?.Category?.select?.name ?? '';
+    if (EXCLUDED_CATEGORIES.includes(category)) continue;
 
     const lines = [`【${date}】${title}（カテゴリ: ${category}）`];
     if (excerpt) lines.push(excerpt);
