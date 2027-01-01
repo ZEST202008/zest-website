@@ -28,11 +28,6 @@ function sign(secret: string, slug: string, sessionId: string, exp: number): str
     .digest('base64url');
 }
 
-/** 期限なしの旧形式（移行期のみ受け付ける） */
-function signLegacy(secret: string, slug: string, sessionId: string): string {
-  return createHmac('sha256', secret).update(`${slug}:${sessionId}`).digest('base64url');
-}
-
 /** テナント＋セッションに紐づく返信トークンを作る */
 export function signReplyToken(
   secret: string,
@@ -66,12 +61,9 @@ export function verifyReplyToken(
 ): VerifyResult {
   if (!secret || !token) return 'invalid';
 
+  // 期限の入っていないトークンは受け付けない
   const dot = token.indexOf('.');
-
-  // 旧形式（期限なし）。移行期のあいだだけ受け付ける
-  if (dot === -1) {
-    return safeEqual(signLegacy(secret, slug, sessionId), token) ? 'ok' : 'invalid';
-  }
+  if (dot === -1) return 'invalid';
 
   const exp = Number(token.slice(0, dot));
   const signature = token.slice(dot + 1);
