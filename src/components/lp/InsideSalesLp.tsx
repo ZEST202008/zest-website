@@ -309,7 +309,7 @@ export default function InsideSalesLp({ variant }: { variant: LpVariant }) {
                 <Row label="お取引先にとって">御社からの、気にかけてもらえる連絡</Row>
                 <Row label="初期の費用（一度きり）">
                   <span className="text-3xl font-black text-brand-orange">150万円</span>（税別）
-                  <span className="block text-sm font-normal text-neutral-600">4つの営業資産の構築と納品、90日間の直接の伴走</span>
+                  <span className="block text-sm font-normal text-neutral-600">4つの営業資産の構築と納品、約3か月（最長4か月）の直接の伴走</span>
                 </Row>
                 <Row label="その後の毎月">
                   合計 <span className="text-3xl font-black text-brand-orange">約9万円</span>（税別）
