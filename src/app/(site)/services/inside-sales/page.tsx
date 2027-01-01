@@ -478,7 +478,7 @@ export default function InsideSalesPage() {
               1,500,000 <span className="text-lg font-bold text-slate-400">円（税別）</span>
             </div>
             <p className="text-slate-500 text-sm mb-6">
-              初期導入・90日間伴走・4つの資産（ガイドライン / プレイブック / CRM / 採用パッケージ）全納品
+              初期導入・約3か月（最長4か月）の伴走・4つの資産（ガイドライン / プレイブック / CRM / 採用パッケージ）全納品
             </p>
             <div className="border-t border-slate-100 pt-4">
               <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
