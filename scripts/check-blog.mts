@@ -7,6 +7,7 @@ import { renderArticle } from '../src/lib/blog/render';
 import { createBlogConverter } from '../src/lib/blog/notion-markdown';
 import { blogImageUrl } from '../src/lib/blog/image-url';
 import { findAuthor } from '../src/lib/blog/authors';
+import { resolveCta } from '../src/lib/blog/cta';
 import { blogPostingJsonLd } from '../src/lib/seo/structured-data';
 
 let failed = 0;
@@ -66,6 +67,12 @@ check('外部URLの画像はそのまま', blogImageUrl('cover', { type: 'extern
 check('登録のない著者は会社名義', findAuthor('誰か'), null);
 const ld = blogPostingJsonLd({ title: 'x', excerpt: '', slug: 'x', date: '', coverUrl: '/blog-image/a', author: findAuthor('丹澤俊平') }) as any;
 check('構造化データの著者と画像URL', [ld.author['@type'], ld.author.name, ld.image.startsWith('https://')], ['Person', '丹澤 俊平', true]);
+
+// ── 記事の最後の案内 ──
+check('Notionで選んだ案内が優先される', resolveCta('AIチャット', '技術')?.href, '/services/ai-chat-assistant');
+check('空欄ならカテゴリごとの既定', [resolveCta('', '技術')?.id, resolveCta('', '営業')?.id], ['contact', 'is_diagnosis']);
+check('登録のない値でも既定の案内が出る', resolveCta('constructor', '技術')?.id, 'contact');
+check('お知らせは選んだときだけ出る', [resolveCta('', 'お知らせ'), resolveCta('SheetViz', 'お知らせ')?.id], [null, 'sheetviz']);
 
 console.log(failed === 0 ? '\nすべて通りました' : `\n${failed}件失敗`);
 process.exit(failed === 0 ? 0 : 1);

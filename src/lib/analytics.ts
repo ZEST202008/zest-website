@@ -92,6 +92,8 @@ export function trackPageview(path: string): void {
 export const AnalyticsEvent = {
   /** お問い合わせフォーム（Googleフォーム）への遷移 */
   ContactFormClick: 'contact_form_click',
+  /** ブログ記事の最後の案内のクリック（article で記事、cta で案内の種類を分ける） */
+  BlogCtaClick: 'blog_cta_click',
   /** チャットウィジェットを開いた */
   ChatOpen: 'chat_open',
   /** チャットで最初のメッセージを送信した（=会話開始） */

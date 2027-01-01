@@ -144,7 +144,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         />
 
         {post.author && <AuthorCard author={post.author} />}
-        <ArticleCta category={post.category} />
+        <ArticleCta post={post} />
         <RelatedPosts current={post} posts={posts} />
       </div>
     </article>
