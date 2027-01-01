@@ -164,3 +164,61 @@ html.reveal-ready [data-reveal].is-revealed .rb-part {
     24px 24px;
   background-repeat: no-repeat, repeat;
 }
+
+/* ── ブログ記事の本文 ─────────────────────────────────
+   HTMLはNotionから組み立てるため、Tailwindのクラスを付けられない要素をここで整える */
+.blog-body h2,
+.blog-body h3 {
+  scroll-margin-top: 6rem;
+}
+/* 既定の斜体と “ ” は、日本語の文章では不自然に見える */
+.blog-body blockquote {
+  font-style: normal;
+  quotes: none;
+}
+.blog-body .blog-table {
+  overflow-x: auto;
+}
+.blog-body .blog-table th,
+.blog-body .blog-table td {
+  min-width: 7rem;
+}
+.blog-body figure img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+}
+.blog-body pre {
+  background: #1a2744;
+  color: #e2e8f0;
+  border-radius: 0.75rem;
+  line-height: 1.7;
+  overflow-x: auto;
+}
+.blog-body pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-size: 0.85rem;
+}
+.blog-body .hljs-comment,
+.blog-body .hljs-quote { color: #94a3b8; }
+.blog-body .hljs-keyword,
+.blog-body .hljs-selector-tag,
+.blog-body .hljs-built_in,
+.blog-body .hljs-type { color: #ffb38a; }
+.blog-body .hljs-string,
+.blog-body .hljs-regexp,
+.blog-body .hljs-addition { color: #b5e3a1; }
+.blog-body .hljs-number,
+.blog-body .hljs-literal,
+.blog-body .hljs-symbol { color: #f8d477; }
+.blog-body .hljs-title,
+.blog-body .hljs-section,
+.blog-body .hljs-name { color: #9cd0ff; }
+.blog-body .hljs-attr,
+.blog-body .hljs-attribute,
+.blog-body .hljs-variable,
+.blog-body .hljs-property { color: #c7d7f5; }
+.blog-body .hljs-deletion { color: #ffa3a3; }

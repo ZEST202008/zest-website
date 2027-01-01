@@ -537,7 +537,7 @@ export default function InsideSalesPage() {
       </section>
 
       {/* ── 無料診断 ── */}
-      <section className="py-20">
+      <section id="diagnosis" className="py-20 scroll-mt-16">
         <div className="container-inner" data-reveal>
           <IsDiagnosis placement="service" />
         </div>

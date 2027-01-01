@@ -63,8 +63,11 @@ export default async function BlogPage() {
                     {post.excerpt}
                   </p>
                 )}
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>{post.date}</span>
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <span>
+                    {post.date.replace(/-/g, '.')}
+                    {post.author && <span className="ml-2">{post.author.name}</span>}
+                  </span>
                   <span className="flex items-center gap-1 text-brand-orange font-bold
                                    group-hover:gap-2 transition-all">
                     続きを読む <ArrowRight size={12} />

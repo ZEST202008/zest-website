@@ -72,6 +72,7 @@ export function blogPostingJsonLd(post: {
   slug: string;
   date: string;
   coverUrl: string | null;
+  author?: { name: string; role: string; profilePath: string } | null;
 }) {
   const url = `${SITE_URL}/blog/${post.slug}`;
   return {
@@ -83,8 +84,16 @@ export function blogPostingJsonLd(post: {
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     // Notionの日付が空のことがあるので、無いときはキーごと落とす
     ...(post.date ? { datePublished: post.date, dateModified: post.date } : {}),
-    ...(post.coverUrl ? { image: post.coverUrl } : {}),
-    author: PROVIDER,
+    ...(post.coverUrl ? { image: new URL(post.coverUrl, SITE_URL).href } : {}),
+    author: post.author
+      ? {
+          '@type': 'Person',
+          name: post.author.name,
+          jobTitle: post.author.role,
+          url: `${SITE_URL}${post.author.profilePath}`,
+          worksFor: PROVIDER,
+        }
+      : PROVIDER,
     publisher: {
       ...PROVIDER,
       logo: { '@type': 'ImageObject', url: `${SITE_URL}/zest-logo.png` },
