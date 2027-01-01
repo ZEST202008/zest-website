@@ -189,6 +189,84 @@ html.reveal-ready [data-reveal].is-revealed .rb-part {
   border-radius: 0.75rem;
   border: 1px solid #e2e8f0;
 }
+.blog-body .blog-zoom {
+  display: block;
+  cursor: zoom-in;
+}
+.blog-body .blog-zoom img {
+  margin: 0;
+}
+/* 画面の端にある数字や判定を隠さないよう、画像に重ねず下に出す */
+.blog-body .blog-zoom-hint {
+  display: block;
+  margin-top: 0.5rem;
+  text-align: right;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+html:has(.blog-lightbox[open]) {
+  overflow: hidden;
+}
+.blog-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 4rem 1rem 1.5rem;
+  border: 0;
+  background: transparent;
+  overflow-y: auto;
+  cursor: zoom-out;
+}
+.blog-lightbox::backdrop {
+  background: rgb(15 23 42 / 0.97);
+}
+.blog-lightbox figure {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.blog-lightbox-scroll {
+  overflow-x: auto;
+}
+.blog-lightbox img {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+  background: #fff;
+  cursor: default;
+}
+.blog-lightbox-hint {
+  margin-top: 0.75rem;
+  text-align: center;
+  color: #ffb38a;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.blog-lightbox figcaption {
+  max-width: 48rem;
+  margin: 1rem auto 0;
+  color: #e2e8f0;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  cursor: default;
+}
+.blog-lightbox-close {
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #1a2744;
+}
 .blog-body pre {
   background: #1a2744;
   color: #e2e8f0;

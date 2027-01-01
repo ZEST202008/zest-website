@@ -45,8 +45,11 @@ export function createBlogConverter(notionClient: Client): NotionToMarkdown {
     if (!src) return '';
     const caption = (block.image.caption ?? []).map((c: any) => c.plain_text).join('').trim();
     const alt = escapeHtml(caption).replace(/\n/g, ' ');
+    const url = escapeHtml(src);
+    // 押すと拡大する（ImageZoom）。JSが動かないときは画像をそのまま開く
     return (
-      `<figure><img src="${escapeHtml(src)}" alt="${alt}" loading="lazy" />` +
+      `<figure><a class="blog-zoom" href="${url}"><img src="${url}" alt="${alt}" loading="lazy" />` +
+      `<span class="blog-zoom-hint">画像を拡大</span></a>` +
       `${alt ? `<figcaption>${alt}</figcaption>` : ''}</figure>`
     );
   });
