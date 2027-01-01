@@ -61,6 +61,9 @@ check('目次は装飾を落とした文字になる', h.toc, [
 const uuid = '35567aa4-07d6-8070-b018-d69a2f18142d';
 check('貼り付け画像は自社URLを経由する', blogImageUrl('block', { type: 'file', file: { url: 'https://s3/x?X-Amz-Expires=3600' } }, uuid, '2027-01-01T00:00:00.000Z'),
   '/blog-image/block/35567aa407d68070b018d69a2f18142d/1798761600000');
+const zoom = (await toHtml([{ id: uuid, type: 'image', has_children: false, last_edited_time: '2027-01-01T00:00:00.000Z', image: { type: 'file', file: { url: 'https://s3/x' }, caption: [t('図 "A" <b>')] } }])).html;
+check('画像は拡大できるリンクになり、説明文のタグは文字として出る',
+  [/<a class="blog-zoom" href="\/blog-image\/block\/[^"]+"><img /.test(zoom), zoom.includes('alt="図 &quot;A&quot; &lt;b&gt;"'), zoom.includes('<b>')], [true, true, false]);
 check('外部URLの画像はそのまま', blogImageUrl('cover', { type: 'external', external: { url: 'https://images.unsplash.com/a' } }, uuid, ''), 'https://images.unsplash.com/a');
 
 // ── 著者 ──

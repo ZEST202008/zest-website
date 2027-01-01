@@ -5,6 +5,7 @@ import type { TocItem } from '@/lib/blog/render';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { ArticleCta, AuthorCard, RelatedPosts, TableOfContents } from '@/components/blog/ArticleParts';
+import ImageZoom from '@/components/blog/ImageZoom';
 import JsonLd from '@/components/seo/JsonLd';
 import { blogPostingJsonLd } from '@/lib/seo/structured-data';
 
@@ -142,6 +143,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                      prose-code:before:content-none prose-code:after:content-none"
           dangerouslySetInnerHTML={{ __html: content }}
         />
+        <ImageZoom />
 
         {post.author && <AuthorCard author={post.author} />}
         <ArticleCta post={post} />
