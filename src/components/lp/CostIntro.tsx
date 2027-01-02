@@ -63,7 +63,7 @@ export function CostProblem() {
             <p className="text-sm font-bold leading-relaxed text-brand-orange-dark">→ 掘り起こして、連絡を続ける</p>
           </div>
           <CostList title="続くから、財産になる" line="border-orange-200" items={[
-            '決まった型と専用のCRMで、ほどよい間隔の連絡が毎日続く',
+            '決まった型と専用のCRMで、ほどよい間隔の連絡が続いていく',
             'お取引先とのコミュニケーションが途切れず、続く連絡そのものがサービスになる',
             '営業は、専任チームからトスアップされた（渡された）案件をアタックすることに専念できる',
             '人が替わっても、型とCRMが残るので続けられる',
